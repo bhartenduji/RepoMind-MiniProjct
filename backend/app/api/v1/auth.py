@@ -1,4 +1,4 @@
-"""Sign-in, registration, and OAuth provider management for RepoMind."""
+"""Email registration, GitHub and Google OAuth, and workspace session management."""
 
 import asyncio
 import base64

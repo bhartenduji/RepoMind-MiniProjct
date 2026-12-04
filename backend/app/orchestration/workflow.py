@@ -1,5 +1,6 @@
 import time
 import shlex
+import re
 from copy import deepcopy
 from dataclasses import replace
 import asyncio
@@ -45,7 +46,10 @@ class WorkflowOrchestrator:
         settings = get_settings()
         self.workflow_id = workflow_id
         self.repository_id = repository_id
-        self.user_request = user_request
+        # Studio accepts a trailing fenced Git patch alongside the task description.
+        patch = re.search(r"(?ms)^```diff[ \t]*\r?\n(?P<diff>diff --git .*?)^```[ \t]*\s*\Z", user_request)
+        self.user_request = user_request[:patch.start()].rstrip() if patch else user_request
+        self.review_diff = patch.group("diff") if patch else None
         self.session = session
         self.repo_path = repo_path
 
@@ -215,7 +219,8 @@ class WorkflowOrchestrator:
             await self._persist_to_db(StatusEnum.RUNNING.value)
             # A generated candidate test is not a source-code change. Review only
             # a real diff supplied by the caller; never manufacture an approval.
-            review_res = await self.reviewer.run(context)
+            review_context = replace(context, diff_text=self.review_diff) if self.review_diff else context
+            review_res = await self.reviewer.run(review_context)
             self.state.agent_outputs["code_reviewer"] = review_res.to_dict()
             self.state.add_step(
                 phase=WorkflowPhase.REVIEW,
