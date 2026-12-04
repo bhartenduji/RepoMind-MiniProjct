@@ -1,5 +1,8 @@
 services:
   backend:
+    build:
+      args:
+        RUNTIME: minilm-onnx
     env_file: /etc/repomind/backend.env
     environment:
       ENVIRONMENT: production

@@ -61,7 +61,7 @@ sudo docker compose -p repomind --env-file /etc/repomind/backend.env -f docker-c
 curl -fsS http://127.0.0.1:8000/api/v1/health
 ```
 
-The first semantic search on a fresh VM downloads the trained MiniLM weights into the `embedding-cache` Docker volume. Later backend containers reuse that snapshot.
+The Azure build packages the publisher's full-precision ONNX encoder and tokenizer for the default MiniLM model. Docker verifies both downloads against pinned checksums. The first search opens the packaged model locally. The standard Sentence Transformers loader can still use the persistent `embedding-cache` volume for other models or if the packaged model fails to load.
 
 Once the backend is ready, `services.docker_sandbox` should read `available`. The backend sends tests to `runner.sock` and readiness checks to `health.sock` on the same private mount. This lets the dashboard check the Docker test image while both execution slots are busy.
 

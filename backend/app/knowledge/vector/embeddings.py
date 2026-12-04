@@ -19,6 +19,7 @@ class EmbeddingService:
         self.dimension = dimension
         self._is_fallback = False
         self._model = None
+        self._onnx = None
         self._init_model()
 
     def _load_cached_minilm(self, sentence_transformer_cls):
@@ -50,6 +51,16 @@ class EmbeddingService:
         return model
 
     def _init_model(self) -> None:
+        directory = os.environ.get("REPOMIND_MINILM_ONNX_DIR")
+        if directory and self.model_name.casefold() in {"all-minilm-l6-v2", "sentence-transformers/all-minilm-l6-v2"}:
+            try:
+                from app.knowledge.vector.minilm_onnx import MiniLMOnnx
+
+                self._onnx = MiniLMOnnx(Path(directory))
+                logger.info("Loaded trained MiniLM with ONNX Runtime (CPU, FP32)")
+                return
+            except Exception as exc:
+                logger.warning("Packaged MiniLM could not load. Trying the standard loader: %s", exc)
         try:
             from sentence_transformers import SentenceTransformer
 
@@ -120,6 +131,8 @@ class EmbeddingService:
             return []
 
         def _do_embed() -> list[list[float]]:
+            if self._onnx is not None:
+                return self._onnx.encode(texts)
             if not self._is_fallback and self._model is not None:
                 try:
                     embeddings = self._model.encode(
