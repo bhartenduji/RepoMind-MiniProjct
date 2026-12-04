@@ -57,10 +57,11 @@ class DockerEngineStatus:
 
 
 def check_docker_engine() -> DockerEngineStatus:
-    runner = get_settings().sandbox_runner_socket
+    settings = get_settings()
+    runner = settings.sandbox_runner_socket
     if runner:
         try:
-            health = socket_runner.request(runner)
+            health = socket_runner.check_health(settings.sandbox_health_socket or runner)
             return DockerEngineStatus(True, health["ready"], health["message"])
         except (OSError, ValueError, KeyError) as exc:
             return DockerEngineStatus(True, False, f"Isolated Docker runner unavailable: {exc}")

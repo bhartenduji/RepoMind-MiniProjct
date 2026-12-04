@@ -73,6 +73,15 @@ def request(socket_path: str, packet: bytes | None = None, timeout: float = 8):
             return json.loads(raw)
 
 
+# Health endpoints can be polled together by several workspace components.
+_health_lock = threading.Lock()
+
+
+def check_health(socket_path: str):
+    with _health_lock:
+        return request(socket_path)
+
+
 def execute(socket_path: str, root: Path, command: str, overlays: dict[str, str]):
     if not _slots.acquire(blocking=False):
         raise OSError("Both verification slots are busy. Retry when a run finishes.")

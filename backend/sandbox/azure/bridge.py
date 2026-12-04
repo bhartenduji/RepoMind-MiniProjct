@@ -11,12 +11,14 @@ DOCKER = "/usr/bin/docker"
 LIMIT = 32 * 1024 * 1024
 
 
-def serve(stream):
+def serve(stream, health_only=False):
     header = stream.readline(32).strip()
     if header == b"PING":
         ready = subprocess.run([DOCKER, "image", "inspect", IMAGE], stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=5).returncode == 0
         return {"ready": ready, "message": "Isolated Docker runner ready." if ready else "Docker test image is unavailable."}
+    if health_only:
+        raise ValueError("The readiness socket only accepts PING.")
     if not header.isdigit() or not 0 < int(header) <= LIMIT:
         raise ValueError("Invalid test workspace length.")
     packet = stream.read(int(header))
@@ -52,7 +54,7 @@ def serve(stream):
 
 if __name__ == "__main__":
     try:
-        reply = serve(sys.stdin.buffer)
+        reply = serve(sys.stdin.buffer, health_only=sys.argv[1:] == ["--health-only"])
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         reply = {"status": "BLOCKED", "exit_code": 1, "stderr": str(exc)}
     sys.stdout.write(json.dumps(reply))

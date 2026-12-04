@@ -1,0 +1,28 @@
+services:
+  backend:
+    env_file: /etc/repomind/backend.env
+    environment:
+      ENVIRONMENT: production
+      DEBUG: 'false'
+      REPOS_DIR: /app/data/repos
+      LOCAL_SANDBOX_FALLBACK: 'false'
+      DOCKER_SANDBOX_ENABLED: 'true'
+      SANDBOX_RUNNER_SOCKET: /run/repomind-verify/runner.sock
+      SANDBOX_HEALTH_SOCKET: /run/repomind-verify/health.sock
+    volumes:
+    - /run/repomind-verify:/run/repomind-verify:ro
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+    - frontend
+    environment:
+      REPOMIND_HOST: ${REPOMIND_HOST:?Set REPOMIND_HOST in the server settings file}
+    ports:
+    - 80:80
+    - 443:443
+    volumes:
+    - ./Caddyfile.azure:/etc/caddy/Caddyfile:ro
+    - caddy-data:/data
+volumes:
+  caddy-data: null

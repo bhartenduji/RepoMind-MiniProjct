@@ -46,6 +46,24 @@ This guide details how to demonstrate RepoMind as an extendable, production-grad
 
 ## 2. Deployment Options
 
+### Redeploy the existing Azure VM
+
+Run these commands on the VM from the RepoMind checkout. The deployment uses the existing root-owned `/etc/repomind/backend.env` for the public hostname and private settings. The Compose project name `repomind` selects the existing database, repository and certificate volumes.
+
+```bash
+git pull --ff-only origin main
+sudo docker build -t repomind-verify:v1 backend/sandbox
+sudo install -D -m 0644 backend/sandbox/azure/bridge.py /usr/local/lib/repomind-verify/bridge.py
+sudo install -m 0644 backend/sandbox/azure/repomind-verify*.socket backend/sandbox/azure/repomind-verify*@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now repomind-verify.socket repomind-verify-health.socket
+sudo docker compose -p repomind --env-file /etc/repomind/backend.env -f docker-compose.yml -f compose.azure.yml --profile neo4j up -d --build
+curl -fsS http://127.0.0.1:8000/api/v1/health
+```
+
+Once the backend is ready, `services.docker_sandbox` should read `available`. The backend sends tests to `runner.sock` and readiness checks to `health.sock` on the same private mount. This lets the dashboard check the Docker test image while both execution slots are busy.
+
+
 ### Option A: Local / Laptop Demo (Fastest)
 
 ```bash

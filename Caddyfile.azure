@@ -1,0 +1,19 @@
+{$REPOMIND_HOST} {
+    @providerSetup path /api/v1/auth/providers/configure /api/v1/auth/providers/configure/*
+    handle @providerSetup {
+        respond 404
+    }
+    handle /api/* {
+        reverse_proxy backend:8000
+    }
+    handle /api-docs {
+        rewrite * /docs
+        reverse_proxy backend:8000
+    }
+    handle /openapi.json {
+        reverse_proxy backend:8000
+    }
+    handle {
+        reverse_proxy frontend:80
+    }
+}

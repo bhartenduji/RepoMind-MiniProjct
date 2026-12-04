@@ -1,0 +1,14 @@
+[Unit]
+Description=RepoMind verification readiness socket
+After=docker.service
+Requires=docker.service
+
+[Socket]
+ListenStream=/run/repomind-verify/health.sock
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target
