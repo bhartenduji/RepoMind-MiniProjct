@@ -58,6 +58,16 @@ async def test_architecture_analyst_agent():
 
 
 @pytest.mark.asyncio
+async def test_explicit_workflow_path_wins_over_keyword_matches(sample_repo):
+    (sample_repo / "tests").mkdir()
+    (sample_repo / "tests/test_service.py").write_text("def test_demo(): pass", encoding="utf-8")
+    result = await RepositoryExplorerAgent().run(AgentContext(
+        repo_path=str(sample_repo), user_request="Generate tests for `app/service.py`.",
+    ))
+    assert result.data["relevant_files"] == ["app/service.py"]
+
+
+@pytest.mark.asyncio
 async def test_bug_analyst_agent(sample_repo):
     agent = BugAnalystAgent()
     buggy_path = "app/buggy.py"

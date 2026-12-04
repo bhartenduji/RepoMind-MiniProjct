@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Any
 from app.agents.base import BaseAgent, AgentContext, AgentResult
 from app.ingestion.discovery import FileDiscovery
 
@@ -23,10 +22,14 @@ class RepositoryExplorerAgent(BaseAgent):
             discovered = discovery.discover_files()
 
             keywords = [w.lower() for w in context.user_request.split() if len(w) > 3]
+            words = {word.rstrip(".").strip("`'\"()[],;:").replace("\\", "/").removeprefix("./").casefold()
+                     for word in context.user_request.split()}
+            named = {df.path for df in discovered if df.path.casefold() in words
+                     or (Path(df.path).suffix and Path(df.path).name.casefold() in words)}
 
             for df in discovered:
                 # Direct match with target files
-                if df.path in context.target_files or any(tf in df.path for tf in context.target_files):
+                if df.path in named or any(tf in df.path for tf in context.target_files):
                     relevant_files.append(df.path)
                     findings.append({
                         "file": df.path,
@@ -38,7 +41,7 @@ class RepositoryExplorerAgent(BaseAgent):
 
                 # Keyword match in filename or path
                 lower_p = df.path.lower()
-                if any(kw in lower_p for kw in keywords):
+                if not named and any(kw in lower_p for kw in keywords):
                     relevant_files.append(df.path)
                     findings.append({
                         "file": df.path,
