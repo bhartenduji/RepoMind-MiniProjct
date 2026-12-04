@@ -1,5 +1,6 @@
 import time
 from copy import deepcopy
+from dataclasses import replace
 import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
@@ -192,7 +193,8 @@ class WorkflowOrchestrator:
             self._check_safety_bounds()
             self.state.current_phase = WorkflowPhase.GENERATE
             await self._persist_to_db(StatusEnum.RUNNING.value)
-            test_res = await self.test_generator.run(context)
+            test_context = replace(context, target_files=explore_res.data.get("relevant_files", []))
+            test_res = await self.test_generator.run(test_context)
             self.state.agent_outputs["test_generator"] = test_res.to_dict()
             self.state.proposed_changes = {
                 "tests": test_res.data.get("generated_tests", []),

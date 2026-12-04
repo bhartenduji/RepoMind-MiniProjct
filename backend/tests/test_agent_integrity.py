@@ -21,6 +21,24 @@ def test_review_requires_a_real_diff():
     assert result.data["approval_recommendation"] == "REVIEW_REQUIRED"
 
 
+def test_generator_routes_markdown_and_python_by_file_type(tmp_path):
+    (tmp_path / 'AGENTS.md').write_text('Project notes — documentation', encoding='utf-8')
+    (tmp_path / 'service.py').write_text('def title():\n    return "Project — notes"\n', encoding='utf-8')
+    agent = TestGeneratorAgent()
+    ctx = AgentContext(target_files=['AGENTS.md'], repo_path=str(tmp_path))
+    docs = asyncio.run(agent.execute(ctx))
+    assert docs.status == 'skipped' and docs.data['generated_tests'] == []
+    ctx.target_files.append('service.py')
+    result = asyncio.run(agent.execute(ctx))
+    assert result.status == 'success'
+    assert result.data['generated_tests'][0]['target_file'] == 'service.py'
+    assert result.data['coverage']['behavioral_cases'] == 1
+    ctx.target_files = ['invalid.py']
+    ctx.code_snippet = 'name — value'
+    invalid = asyncio.run(agent.execute(ctx))
+    assert invalid.status == 'failed' and 'invalid.py, line 1' in invalid.errors[0]
+
+
 def test_zero_executed_tests_cannot_pass(tmp_path):
     class NoTestsSandbox:
         def execute_in_sandbox(self, **kwargs):

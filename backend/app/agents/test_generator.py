@@ -1,8 +1,7 @@
-import ast
 import re
 from pathlib import Path
-from typing import Any
 from app.agents.base import BaseAgent, AgentContext, AgentResult
+from app.ingestion.workspace import read_source_file
 from app.parsers.python_ast import PythonAstExtractor
 
 
@@ -20,43 +19,45 @@ class TestGeneratorAgent(BaseAgent):
         evidence = []
         generated_tests = []
 
-        target_file = context.target_files[0] if context.target_files else "app/service.py"
+        candidates = context.target_files[:1] if context.code_snippet is not None else context.target_files
+        target_file = next((file for file in candidates if Path(file).suffix.lower() == '.py'), None)
+        if target_file is None and not candidates and context.code_snippet is not None:
+            target_file = 'snippet.py'
+        if target_file is None:
+            target = f" Matched {candidates[0]}." if candidates else ""
+            return AgentResult(agent_name=self.name, status='skipped',
+                               warnings=[f"No Python source matched this request.{target} Select a .py file to generate pytest tests."],
+                               data={'generated_tests': []})
         test_file_path = f"tests/test_{Path(target_file).stem}.py"
 
         code_snippet = context.code_snippet
-        if not code_snippet and context.repo_path and context.target_files:
-            file_p = Path(context.repo_path) / target_file
-            if file_p.exists() and file_p.is_file():
-                try:
-                    code_snippet = file_p.read_text(encoding="utf-8", errors="ignore")
-                except Exception:
-                    pass
+        if code_snippet is None and context.repo_path:
+            try:
+                code_snippet = read_source_file(Path(context.repo_path).resolve(), target_file)
+            except (OSError, ValueError) as exc:
+                return AgentResult(agent_name=self.name, status='failed', errors=[f"Could not read {target_file}: {exc}"])
+        if code_snippet is None:
+            return AgentResult(agent_name=self.name, status='skipped', warnings=[f"Source unavailable for {target_file}."], data={'generated_tests': []})
 
         functions_to_test = []
-        syntax_error = None
         if code_snippet:
             extractor = PythonAstExtractor()
             symbols = extractor.extract_symbols(code_snippet)
             functions_to_test = [s for s in symbols if s.symbol_type in ("function", "method")]
-            if target_file.endswith(".py"):
-                try:
-                    ast.parse(code_snippet)
-                except SyntaxError as exc:
-                    syntax_error = str(exc)
 
         if context.target_symbols:
             wanted = context.target_symbols[0]
             functions_to_test = [fn for fn in functions_to_test if fn.name == wanted or fn.qualified_name.endswith(wanted)]
 
         # Generate test code
-        test_lines = ["import ast", "import pytest", "from pathlib import Path", "", f"# Generated checks for {target_file}.", ""]
+        test_lines = ["import ast", "import pytest", "from pathlib import Path", "", f"# Generated checks for {target_file!r}.", ""]
 
         if context.repo_path:
             test_lines.extend([f"SOURCE = Path({target_file!r}).read_text(encoding='utf-8')", ""])
         else:
             test_lines.extend([f"SOURCE = {code_snippet or ''!r}", ""])
 
-        if code_snippet and target_file.endswith(".py"):
+        if code_snippet:
             # A deterministic executable check is useful even when domain
             # fixtures and expected return values are not available.
             test_lines.extend([
@@ -112,7 +113,10 @@ class TestGeneratorAgent(BaseAgent):
         from app.agents.behavioral_tests import build_behavior_tests
         try:
             behavior_lines, coverage = build_behavior_tests(code_snippet or "", target_file, context.target_symbols[0] if context.target_symbols else None, context.metadata.get("behavior_cases"), inline=not bool(context.repo_path))
-        except (SyntaxError, ValueError) as exc:
+        except SyntaxError as exc:
+            return AgentResult(agent_name=self.name, status='failed',
+                               errors=[f"{target_file}, line {exc.lineno}: {exc.msg}"])
+        except ValueError as exc:
             return AgentResult(agent_name=self.name, status="failed", errors=[str(exc)])
         test_lines.extend(behavior_lines)
         generated_code = "\n".join(test_lines)
