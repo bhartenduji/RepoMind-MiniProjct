@@ -299,6 +299,15 @@ export const api = {
       const res = await request(`/repositories/${repoId}/report/markdown`);
       return res.text();
     },
+    downloadReportPdf: async (repoId: string, repoName: string): Promise<void> => {
+      const res = await request(`/repositories/${encodeURIComponent(repoId)}/report/pdf`);
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `repomind-report-${repoName}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     getReportHtmlUrl: (repoId: string): string => {
       return `${API_BASE}/repositories/${repoId}/report/html`;
     },

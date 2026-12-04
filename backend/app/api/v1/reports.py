@@ -11,6 +11,7 @@ from app.db.engine import get_session
 from app.db.models import RepositoryModel, FileModel, SymbolModel
 from app.reports.engine import ComprehensiveReportGenerator
 from app.reports.models import ComprehensiveRepositoryReport
+from app.reports.pdf import render_report_pdf
 from app.knowledge.git_analyzer import GitHistoryAnalyzer, GitHistoryAnalysisResult
 from app.knowledge.github_insights import github_insights
 
@@ -48,6 +49,29 @@ async def get_report_markdown(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/repositories/{repository_id}/report/pdf", response_class=Response)
+async def get_report_pdf(
+    repository_id: str,
+    session: AsyncSession = Depends(get_session),
+):
+    """Download an A4 PDF of the repository's technical report."""
+    generator = ComprehensiveReportGenerator(session)
+    try:
+        report = await generator.generate(repository_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    pdf = await asyncio.to_thread(render_report_pdf, generator.to_markdown(report))
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="repomind-report.pdf"',
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/repositories/{repository_id}/report/html", response_class=HTMLResponse)

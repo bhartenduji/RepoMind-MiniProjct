@@ -37,6 +37,7 @@ import { MermaidViewer } from '../components/MermaidViewer';
 export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }) => {
   const [report, setReport] = useState<ComprehensiveRepositoryReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<string>('executive');
 
@@ -72,6 +73,19 @@ export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not export Markdown.');
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!report) return;
+    setDownloadingPdf(true);
+    setError(null);
+    try {
+      await api.reports.downloadReportPdf(report.repository_id, report.repository_name);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not export PDF.');
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -146,6 +160,15 @@ export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }
           >
             <Download className="w-3.5 h-3.5 rm-muted" />
             <span>Markdown</span>
+          </button>
+
+          <button
+            onClick={handleExportPdf}
+            disabled={!report || loading || downloadingPdf}
+            className="btn-secondary !py-1.5 !px-3 text-xs font-semibold"
+          >
+            <Download className="w-3.5 h-3.5 rm-muted" />
+            <span>{downloadingPdf ? 'Preparing PDF…' : 'Download PDF'}</span>
           </button>
 
           <button
