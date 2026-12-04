@@ -36,6 +36,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         docs_url="/docs",
         redoc_url="/redoc",
+        # RepoMind uses its own logging setup. Avoid FastAPI's optional OTel log bridge.
+        telemetry={"logs": False},
     )
     
     # CORS
