@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import json
 import os
 import tempfile
@@ -15,6 +14,7 @@ logger = get_logger("knowledge.vector.faiss")
 
 try:
     import msgspec
+    from blake3 import blake3
 except ImportError:
     msgspec = None
 
@@ -67,7 +67,7 @@ def _atomic_write(path: Path, parts: tuple[bytes, ...]) -> None:
 def _write_cache(path: Path, source_digest: bytes, data: dict[str, Any]) -> None:
     try:
         packed = msgspec.msgpack.encode(data)
-        _atomic_write(path, (source_digest, hashlib.sha256(packed).digest(), packed))
+        _atomic_write(path, (source_digest, blake3(packed).digest(), packed))
     except (OSError, OverflowError, TypeError, ValueError) as exc:
         logger.debug("Could not cache vector metadata: %s", exc)
 
@@ -77,13 +77,13 @@ def _read_metadata(path: Path) -> dict[str, Any]:
     if msgspec is None:
         return _decode_metadata(raw)
     cache = path.with_suffix(".v1.msgpack")
-    source_digest = hashlib.sha256(raw).digest()
+    source_digest = blake3(raw).digest()
     try:
         with cache.open("rb") as stream:
             if stream.read(32) == source_digest:
                 checksum = stream.read(32)
                 packed = stream.read()
-                if hashlib.sha256(packed).digest() == checksum:
+                if blake3(packed).digest() == checksum:
                     return msgspec.msgpack.decode(packed)
     except (OSError, msgspec.DecodeError):
         pass
@@ -97,7 +97,7 @@ def _save_metadata(path: Path, data: dict[str, Any]) -> None:
     _atomic_write(path, (raw,))
     if msgspec is not None:
         # Use the canonical JSON representation, including its conversion of custom values.
-        _write_cache(path.with_suffix(".v1.msgpack"), hashlib.sha256(raw).digest(), _decode_metadata(raw))
+        _write_cache(path.with_suffix(".v1.msgpack"), blake3(raw).digest(), _decode_metadata(raw))
 
 
 class FAISSVectorStore:
