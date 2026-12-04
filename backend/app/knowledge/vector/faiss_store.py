@@ -1,5 +1,8 @@
 import asyncio
+import hashlib
 import json
+import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -9,6 +12,11 @@ from pydantic import TypeAdapter, ValidationError
 from app.core.logging import get_logger
 
 logger = get_logger("knowledge.vector.faiss")
+
+try:
+    import msgspec
+except ImportError:
+    msgspec = None
 
 # Try importing FAISS
 HAVE_FAISS = False
@@ -37,13 +45,59 @@ class SearchResult:
     retrieval_method: str = "vector"
 
 
-def _read_metadata(path: Path) -> dict[str, Any]:
-    raw = path.read_bytes()
+def _decode_metadata(raw: bytes) -> dict[str, Any]:
     try:
         return TypeAdapter(Any).validate_json(raw)
     except ValidationError:
         # Keep compatibility with snapshots accepted by the original JSON reader.
         return json.loads(raw)
+
+
+def _atomic_write(path: Path, parts: tuple[bytes, ...]) -> None:
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.writelines(parts)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _write_cache(path: Path, source_digest: bytes, data: dict[str, Any]) -> None:
+    try:
+        packed = msgspec.msgpack.encode(data)
+        _atomic_write(path, (source_digest, hashlib.sha256(packed).digest(), packed))
+    except (OSError, OverflowError, TypeError, ValueError) as exc:
+        logger.debug("Could not cache vector metadata: %s", exc)
+
+
+def _read_metadata(path: Path) -> dict[str, Any]:
+    raw = path.read_bytes()
+    if msgspec is None:
+        return _decode_metadata(raw)
+    cache = path.with_suffix(".v1.msgpack")
+    source_digest = hashlib.sha256(raw).digest()
+    try:
+        with cache.open("rb") as stream:
+            if stream.read(32) == source_digest:
+                checksum = stream.read(32)
+                packed = stream.read()
+                if hashlib.sha256(packed).digest() == checksum:
+                    return msgspec.msgpack.decode(packed)
+    except (OSError, msgspec.DecodeError):
+        pass
+    data = _decode_metadata(raw)
+    _write_cache(cache, source_digest, data)
+    return data
+
+
+def _save_metadata(path: Path, data: dict[str, Any]) -> None:
+    raw = json.dumps(data, separators=(",", ":"), default=str).encode("utf-8")
+    _atomic_write(path, (raw,))
+    if msgspec is not None:
+        # Use the canonical JSON representation, including its conversion of custom values.
+        _write_cache(path.with_suffix(".v1.msgpack"), hashlib.sha256(raw).digest(), _decode_metadata(raw))
 
 
 class FAISSVectorStore:
@@ -237,17 +291,7 @@ class FAISSVectorStore:
                     }
                 )
 
-            with open(meta_file, "w", encoding="utf-8") as f:
-                json.dump(
-                    {
-                        "dimension": self.dimension,
-                        "id_list": self.id_list,
-                        "records": records_data,
-                    },
-                    f,
-                    indent=2,
-                    default=str,
-                )
+            _save_metadata(meta_file, {"dimension": self.dimension, "id_list": self.id_list, "records": records_data})
             logger.info(f"Saved FAISS index and metadata ({len(self.records)} records) to {dir_path}")
 
     async def load(self) -> None:
