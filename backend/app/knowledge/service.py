@@ -41,7 +41,8 @@ class KnowledgeService:
             logger.info("Initializing KnowledgeService...")
 
             # 1. Embedding Service
-            self._embedding_service = EmbeddingService(
+            self._embedding_service = await asyncio.to_thread(
+                EmbeddingService,
                 model_name=self.settings.embedding_model,
                 dimension=384,
             )

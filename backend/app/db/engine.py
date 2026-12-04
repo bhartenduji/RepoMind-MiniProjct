@@ -1,3 +1,4 @@
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from app.core.config import get_settings
@@ -56,9 +57,14 @@ async def get_session():
 async def init_db():
     """Create tables. Use Alembic for production migrations."""
     engine = get_engine()
+    if (engine.url.get_backend_name() == "sqlite" and engine.url.database not in (None, "", ":memory:")
+            and engine.url.query.get("mode") != "memory"):
+        async with engine.connect() as conn:
+            journal_mode = (await conn.execute(text("PRAGMA journal_mode=WAL"))).scalar_one()
+            await conn.commit()
+            logger.info("SQLite journal mode: %s", journal_mode)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        from sqlalchemy import inspect, text
 
         columns = await conn.run_sync(
             lambda sync_conn: {column["name"] for column in inspect(sync_conn).get_columns("repositories")}

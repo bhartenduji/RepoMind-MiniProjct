@@ -324,9 +324,12 @@ class IngestionPipeline:
             repo.symbol_count = total_symbols_count
             repo.language_distribution = lang_distribution
             repo.last_indexed_commit = normalizer._head_commit
-            repo.status = RepositoryStatus.INDEXED.value
             repo.index_errors = result.errors
             repo.updated_at = datetime.now(timezone.utc)
+            if job:
+                job.progress = 0.9
+            # Publish the inventory before building the knowledge index.
+            await self.session.commit()
 
             # 9. Build Knowledge Graph & Vector Index (Optional: do not fail ingestion on failure)
             try:
@@ -341,8 +344,13 @@ class IngestionPipeline:
             except Exception as e:
                 logger.warning(f"Knowledge indexing degraded or failed for {self.repository_id}: {e}")
                 result.errors.append(f"Knowledge indexing degraded: {e}")
+                await self.session.rollback()
+                repo = await self.session.get(RepositoryModel, self.repository_id)
+                job = await self.session.get(JobModel, job_id) if job_id else None
 
             # 10. Update JobModel
+            repo.status = RepositoryStatus.INDEXED.value
+            repo.index_errors = result.errors
             if job:
                 job.status = StatusEnum.COMPLETED.value
                 job.progress = 1.0
@@ -367,6 +375,7 @@ class IngestionPipeline:
                     repo.index_errors = [err_msg]
                     repo.updated_at = datetime.now(timezone.utc)
 
+                job = await self.session.get(JobModel, job_id) if job_id else None
                 if job:
                     job.status = StatusEnum.FAILED.value
                     job.error = err_msg

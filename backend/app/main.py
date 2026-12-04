@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
         # RepoMind uses its own logging setup. Avoid FastAPI's optional OTel log bridge.
         telemetry={"logs": False},
     )
+    app.state.repository_index_lock = asyncio.Lock()
     
     # CORS
     app.add_middleware(

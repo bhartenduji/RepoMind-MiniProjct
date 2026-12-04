@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Body, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update
@@ -208,6 +209,7 @@ async def list_repository_files(
 @router.post("/{repository_id}/index", response_model=JobResponse)
 async def index_repository(
     repository_id: str,
+    request: Request,
     background_tasks: BackgroundTasks,
     body: RepositoryIndexRequest = Body(None),
     session: AsyncSession = Depends(get_session)
@@ -234,16 +236,16 @@ async def index_repository(
     session.add(job)
     await session.commit()
     await session.refresh(job)
-    background_tasks.add_task(_run_indexing, repository_id, job.id)
+    background_tasks.add_task(_run_indexing, repository_id, job.id, request.app.state.repository_index_lock)
     logger.info(f"Indexing queued for repository {repository_id} (job={job.id})")
     return JobResponse(job_id=job.id, status=StatusEnum.PENDING,
                        created_at=job.created_at, progress=job.progress)
-async def _run_indexing(repository_id: str, job_id: str):
+async def _run_indexing(repository_id: str, job_id: str, lock: asyncio.Lock):
     """Background task for repository indexing."""
     from app.db.engine import get_session_factory
     from app.ingestion.pipeline import IngestionPipeline
     factory = get_session_factory()
-    async with factory() as session:
+    async with lock, factory() as session:
         try:
             pipeline = IngestionPipeline(repository_id=repository_id, session=session)
             await pipeline.run(job_id=job_id)

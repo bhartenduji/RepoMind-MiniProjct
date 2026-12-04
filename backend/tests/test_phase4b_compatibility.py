@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import time
 import uuid
@@ -159,6 +160,51 @@ async def test_index_keeps_same_line_symbols_distinct_after_reindex(client, monk
     assert len(first_ids) == len(set(first_ids)) == 3
     source.write_text(code + "// comment\n", encoding="utf-8")
     assert set(await index_and_get_draw_ids()) == set(first_ids)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("app", ["file"], indirect=True)
+async def test_indexing_keeps_inventory_readable_and_queues_another_repo(client, monkeypatch, tmp_path):
+    for name in ("first", "second"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "example.py").write_text("def answer():\n    return 42\n", encoding="utf-8")
+    first_id = await _seed_repo(str(tmp_path / "first"))
+    second_id = await _seed_repo(str(tmp_path / "second"))
+    first_building = asyncio.Event()
+    first_release = asyncio.Event()
+    builds = []
+
+    async def build_for_repository(self, repository_id, session, **kwargs):
+        assert not session.in_transaction()
+        builds.append(repository_id)
+        if repository_id == first_id:
+            first_building.set()
+            await first_release.wait()
+
+    monkeypatch.setattr(IndexBuilder, "build_for_repository", build_for_repository)
+    first = asyncio.create_task(client.post(f"/api/v1/repositories/{first_id}/index"))
+    second = None
+    try:
+        await asyncio.wait_for(first_building.wait(), timeout=4)
+        second = asyncio.create_task(client.post(f"/api/v1/repositories/{second_id}/index"))
+        first_inventory = await client.get(f"/api/v1/repositories/{first_id}/files")
+        assert first_inventory.status_code == 200
+        assert first_inventory.json()["total"] == 1
+        async with asyncio.timeout(4):
+            while True:
+                status = (await client.get(f"/api/v1/repositories/{second_id}/status")).json()
+                if status["latest_job"]:
+                    assert status["latest_job"]["status"] == "pending"
+                    break
+                await asyncio.sleep(0.01)
+        assert builds == [first_id]
+    finally:
+        first_release.set()
+        pending = [first] if second is None else [first, second]
+        results = await asyncio.wait_for(asyncio.gather(*pending), timeout=8)
+    assert [result.status_code for result in results] == [200, 200]
+    assert builds == [first_id, second_id]
 
 
 @pytest.mark.asyncio

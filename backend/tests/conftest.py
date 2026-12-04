@@ -16,12 +16,13 @@ def event_loop():
 
 
 @pytest.fixture
-async def app(monkeypatch):
+async def app(monkeypatch, request, tmp_path):
     # Ensure non-auth test suites don't inherit AUTH_REQUIRED=true from local backend/.env
     if "AUTH_REQUIRED" not in os.environ:
         monkeypatch.setenv("AUTH_REQUIRED", "false")
-    # Use in-memory SQLite for tests
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    # Concurrent requests need independent SQLite connections to the same database.
+    database = tmp_path / 'workspace.db' if getattr(request, 'param', None) == 'file' else ':memory:'
+    engine = create_async_engine(f"sqlite+aiosqlite:///{database}")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     
