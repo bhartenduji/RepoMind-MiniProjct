@@ -238,7 +238,8 @@ class HybridRetriever:
                 if v_item.provenance.get("stable_id"):
                     node_ids.append(v_item.provenance["stable_id"])
                 if fpath:
-                    node_ids.append(f"{repository_id}:{fpath.replace('\\', '/').lstrip('/')}")
+                    normalized_path = fpath.replace("\\", "/").lstrip("/")
+                    node_ids.append(f"{repository_id}:{normalized_path}")
 
                 for nid in node_ids:
                     if nid in seen_nodes:
