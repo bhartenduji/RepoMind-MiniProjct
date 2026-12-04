@@ -239,17 +239,29 @@ const AppContent: React.FC = () => {
       setSignInOpen(true);
       return;
     }
-    handleSelectRepo('');
-    const nextStatus = await loadAuth().catch(() => null);
-    setAuth(nextStatus);
-    if (nextStatus?.required) {
-      try { sessionStorage.removeItem('repomind_launched'); } catch {}
-      setShowLanding(true);
-      setSignInOpen(true);
-    } else {
-      setSignInOpen(false);
-    }
+    try {
+      localStorage.removeItem('repomind_active_repo');
+      localStorage.setItem('repomind_signed_out', String(Date.now()));
+    } catch {}
+    leaveWorkspace();
   };
+
+  function leaveWorkspace() {
+    try {
+      sessionStorage.removeItem('repomind_launched');
+      sessionStorage.removeItem('repomind_pending_repo');
+      sessionStorage.removeItem('repomind_signin_route');
+    } catch {}
+    window.location.replace('/?launch=1');
+  }
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'repomind_signed_out' && event.newValue) leaveWorkspace();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const signInModal = signInOpen ? (
     <SignIn

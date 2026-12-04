@@ -1,3 +1,4 @@
+import ast
 import re
 from pathlib import Path
 from app.agents.base import BaseAgent, AgentContext, AgentResult
@@ -71,7 +72,27 @@ class TestGeneratorAgent(BaseAgent):
                 "target_file": target_file,
             })
 
+        contract_support = []
+        contracts = {}
+        if context.repo_path and functions_to_test and not Path(target_file).is_absolute() and ".." not in Path(target_file).parts:
+            root = Path(context.repo_path).resolve()
+            relative = Path("tests/repomind_contracts") / target_file
+            if (root / relative).is_file():
+                # Read contracts as text on the server. Only the sandbox imports them.
+                contract_source = read_source_file(root, relative.as_posix())
+                source_lines = contract_source.splitlines()
+                for node in ast.parse(contract_source).body:
+                    first = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+                    block = "\n".join(source_lines[first - 1:node.end_lineno])
+                    name = getattr(node, "name", "")
+                    if name.startswith("test_"):
+                        contracts[name] = block
+                    else:
+                        contract_support.append(block)
+        matched_contracts = 0
         if functions_to_test:
+            if contracts:
+                test_lines.extend(contract_support)
             for fn in functions_to_test:
                 safe_name = re.sub(r"\W+", "_", fn.qualified_name).strip("_")
                 test_fn_name = f"test_{safe_name}_symbol_exists"
@@ -82,10 +103,14 @@ class TestGeneratorAgent(BaseAgent):
                     "    tree = ast.parse(SOURCE)",
                     f"    assert any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == {fn.name!r} for node in ast.walk(tree))",
                     "",
-                    f"def test_{safe_name}_edge_cases():",
-                    '    pytest.skip("Behavioral assertions require domain fixtures and expected results")',
-                    "",
                 ])
+                edge = f"test_{safe_name}_edge_cases"
+                if edge in contracts:
+                    test_lines.extend([contracts[edge], ""])
+                    matched_contracts += 1
+                else:
+                    test_lines.extend([f"def {edge}():",
+                                       '    pytest.skip("Behavioral assertions require domain fixtures and expected results")', ""])
                 findings.append({
                     "symbol": fn.name,
                     "test_function": test_fn_name,
@@ -119,6 +144,10 @@ class TestGeneratorAgent(BaseAgent):
         except ValueError as exc:
             return AgentResult(agent_name=self.name, status="failed", errors=[str(exc)])
         test_lines.extend(behavior_lines)
+        if matched_contracts:
+            coverage["repository_contracts"] = matched_contracts
+            coverage["behavioral_cases"] += matched_contracts
+            coverage["contract_file"] = relative.as_posix()
         generated_code = "\n".join(test_lines)
         generated_tests.append({
             "test_path": test_file_path,

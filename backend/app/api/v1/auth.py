@@ -352,11 +352,14 @@ async def status(request: Request, response: Response, session: AsyncSession = D
 @router.post("/logout")
 async def logout(request: Request, response: Response, session: AsyncSession = Depends(get_session)):
     _same_origin(request, get_settings())
-    identity = await current_session(request, session)
-    if identity:
-        await session.delete(identity)
+    token = request.cookies.get(SESSION_COOKIE, "")
+    if token and len(token) <= 100:
+        await session.execute(delete(AuthSession).where(
+            AuthSession.token_hash == hashlib.sha256(token.encode()).hexdigest()))
         await session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(FLOW_COOKIE, path="/")
+    response.headers["Cache-Control"] = "no-store"
     return {"signed_out": True}
 
 

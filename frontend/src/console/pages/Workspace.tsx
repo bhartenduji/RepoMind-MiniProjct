@@ -248,9 +248,9 @@ export const Workspace: React.FC<WorkspaceProps> = ({ selectedRepoId }) => {
                               setSelectedEvidence(ev);
                               setActiveTab('evidence');
                             }}
-                            className="p-3 bg-slate-950/50 border border-slate-800 rounded-lg hover:border-brand-500/50 cursor-pointer transition text-xs space-y-1"
+                            className="p-3 bg-[var(--ui-raised)] border border-[var(--ui-line)] rounded-lg hover:border-brand-500/50 cursor-pointer transition text-xs space-y-1"
                           >
-                            <div className="font-mono text-slate-200 font-semibold truncate">
+                            <div className="font-mono rm-ink font-semibold truncate">
                               {ev.file_path}
                             </div>
                             <div className="flex items-center justify-between text-[11px] rm-muted">
@@ -280,8 +280,8 @@ export const Workspace: React.FC<WorkspaceProps> = ({ selectedRepoId }) => {
                           onClick={() => setSelectedEvidence(ev)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-mono transition border ${
                             selectedEvidence === ev
-                              ? 'bg-brand-600/30 border-brand-400 text-brand-300'
-                              : 'bg-slate-800/60 border-slate-700 rm-muted'
+                              ? 'bg-[var(--ui-active)] border-[var(--ui-accent)] rm-ink'
+                              : 'bg-[var(--ui-raised)] border-[var(--ui-line)] rm-ink'
                           }`}
                         >
                           {ev.file_path.split('/').pop()} {ev.symbol ? `(${ev.symbol})` : ''}
@@ -290,12 +290,12 @@ export const Workspace: React.FC<WorkspaceProps> = ({ selectedRepoId }) => {
                     </div>
 
                     {selectedEvidence && (
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 font-mono text-xs">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-800 rm-muted">
+                      <div className="bg-[var(--ui-raised)] border border-[var(--ui-line)] rounded-xl p-4 space-y-2 font-mono text-xs">
+                        <div className="flex items-center justify-between pb-2 border-b border-[var(--ui-line)] rm-muted">
                           <span>{selectedEvidence.file_path}</span>
                           <span>Relevance: {selectedEvidence.relevance_score == null ? 'Unavailable' : (selectedEvidence.relevance_score * 100).toFixed(0) + '%'}</span>
                         </div>
-                        <pre className="rm-muted overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                        <pre className="rm-ink overflow-x-auto whitespace-pre-wrap leading-relaxed">
                           {selectedEvidence.content || '// Code snippet excerpt'}
                         </pre>
                       </div>
@@ -308,7 +308,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ selectedRepoId }) => {
             {/* Tab 3: Proposed Changes & Human Approval */}
             {activeTab === 'diff' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-3 bg-slate-800/60 rounded-xl border border-slate-700">
+                <div className="flex items-center justify-between p-3 bg-[var(--ui-raised)] rounded-xl border border-[var(--ui-line)]">
                   <div className="flex items-center space-x-2">
                     <GitPullRequest className="w-4 h-4 rm-accent" />
                     <span className="text-xs font-semibold rm-ink">Synthesized Proposed Patch</span>
@@ -344,11 +344,11 @@ export const Workspace: React.FC<WorkspaceProps> = ({ selectedRepoId }) => {
 
                 {/* Diff Viewer */}
                 {proposedDiff ? (
-                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs overflow-x-auto leading-relaxed">
-                    <pre className="text-slate-200 whitespace-pre-wrap">{proposedDiff}</pre>
+                  <div className="bg-[var(--ui-raised)] border border-[var(--ui-line)] rounded-xl p-4 font-mono text-xs overflow-x-auto leading-relaxed">
+                    <pre className="rm-ink whitespace-pre-wrap">{proposedDiff}</pre>
                   </div>
                 ) : (
-                  <div className="bg-slate-950/60 border border-dashed border-slate-800 rounded-xl p-8 text-center text-xs rm-muted space-y-2">
+                  <div className="bg-[var(--ui-raised)] border border-dashed border-[var(--ui-line)] rounded-xl p-8 text-center text-xs rm-muted space-y-2">
                     <div className="font-semibold rm-muted">No modification patch proposed</div>
                     <p className="max-w-md mx-auto rm-muted">
                       A workflow can return findings without proposing edits. 
