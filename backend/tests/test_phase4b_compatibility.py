@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.api.v1 import auth, verification as verification_api
 from app.core.config import Settings
-from app.db.auth_models import AuthSession
+from app.db.auth_models import AuthSession, AuthUser
 from app.db.engine import get_session_factory
 from app.db.models import JobModel, RepositoryModel, SymbolModel, WorkflowModel, WorkspaceResult
 from app.knowledge.index_builder import IndexBuilder
@@ -138,7 +138,7 @@ async def test_index_keeps_same_line_symbols_distinct_after_reindex(client, monk
         pass
 
     monkeypatch.setattr(IndexBuilder, "build_for_repository", skip_knowledge_index)
-    source = tmp_path / "widget.min.js"
+    source = tmp_path / "widget.js"
     code = "class Widget { draw() { return 1; } draw() { return 2; } draw() { return 3; } }\n"
     source.write_text(code, encoding="utf-8")
     repo_id = await _seed_repo(str(tmp_path))
@@ -270,12 +270,17 @@ async def test_auth_enabled_rejects_missing_session_in_isolated_settings(monkeyp
 
 @pytest.mark.asyncio
 async def test_auth_enabled_accepts_database_session_in_isolated_settings(monkeypatch, app):
-    settings = Settings(auth_required=True, auth_origin="http://127.0.0.1:5175", auth_secret="x" * 32)
+    settings = Settings(
+        auth_required=True, auth_origin="http://127.0.0.1:5175", auth_secret="x" * 32,
+        auth_allowed_emails="reviewer@example.test", auth_github_public=False,
+    )
     monkeypatch.setattr(auth, "get_settings", lambda: settings)
     token = "isolated-phase4b-session-token"
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     factory = get_session_factory()
     async with factory() as session:
+        session.add(AuthUser(id=str(uuid.uuid4()), email="reviewer@example.test", provider="email",
+                             created_at=int(time.time()), last_login_at=int(time.time())))
         session.add(AuthSession(
             token_hash=token_hash,
             email="reviewer@example.test",

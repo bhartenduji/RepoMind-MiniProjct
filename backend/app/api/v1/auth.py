@@ -107,9 +107,11 @@ def _providers(settings: Settings) -> dict[str, bool]:
     }
 
 
-def _allowed(settings: Settings, email: str) -> bool:
+def _allowed(settings: Settings, email: str, provider: str | None = None) -> bool:
+    if provider == "github" and settings.auth_github_public:
+        return True
     permitted = {value.strip().casefold() for value in settings.auth_allowed_emails.split(",") if value.strip()}
-    return email.casefold() in permitted if permitted else True
+    return email.casefold() in permitted if permitted else not settings.auth_github_public
 
 
 def _same_origin(request: Request, settings: Settings) -> None:
@@ -200,7 +202,7 @@ async def current_session(request: Request, session: AsyncSession) -> AuthSessio
     if not token or len(token) > 100:
         return None
     identity = await session.get(AuthSession, hashlib.sha256(token.encode()).hexdigest())
-    if identity and identity.expires > int(time.time()) and _allowed(get_settings(), identity.email):
+    if identity and identity.expires > int(time.time()) and _allowed(get_settings(), identity.email, identity.provider):
         return identity
     return None
 
@@ -433,6 +435,8 @@ async def configure_providers(
         raise HTTPException(400, "Configured AUTH_ORIGIN is invalid.")
 
     identity = await current_session(request, session)
+    if settings.auth_github_public and (not identity or not _allowed(settings, identity.email)):
+        raise HTTPException(403, "OAuth settings are managed by the workspace owner.")
     google_id = _clean_env_value(payload.google_client_id, "google_client_id")
     google_secret = _clean_env_value(payload.google_client_secret, "google_client_secret")
     github_id = _clean_env_value(payload.github_client_id, "github_client_id")
@@ -546,14 +550,15 @@ async def _verified_email(settings: Settings, provider: str, code: str, verifier
         profile.raise_for_status()
         emails = profile.json()
         candidates = [
-            (item.get("primary") is True, email)
+            (_allowed(settings, email), item.get("primary") is True, email)
             for item in emails
             if item.get("verified") is True
             and isinstance(email := item.get("email"), str)
             and _valid_email(email)
-            and _allowed(settings, email)
+            and _allowed(settings, email, provider)
         ]
-        email = max(candidates, key=lambda item: item[0], default=(False, ""))[1]
+        # Prefer an existing allowlisted address to preserve the owner's workspace.
+        email = max(candidates, key=lambda item: item[:2], default=(False, False, ""))[2]
         if not email:
             logger.warning("GitHub account has no verified email permitted by this workspace")
         return email
@@ -585,7 +590,7 @@ async def oauth_callback(
         if error or not code:
             return response
         email = (await _verified_email(settings, provider, code, verifier)).strip().casefold()
-        if not _valid_email(email) or not _allowed(settings, email):
+        if not _valid_email(email) or not _allowed(settings, email, provider):
             return response
         await _upsert_user(session, email=email, provider=provider)
         await _issue_session(response, request, session, settings, email, provider)

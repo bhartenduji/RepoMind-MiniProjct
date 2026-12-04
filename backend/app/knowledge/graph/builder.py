@@ -316,21 +316,19 @@ class GraphBuilder:
 
         # 7. CALLS Edges (function -> function)
         if file_contents:
+            lines_by_path = {path: code.splitlines() for path, code in file_contents.items()}
             for s in symbols:
                 if getattr(s, "symbol_type", "") in ("function", "method"):
                     f_path = db_file_id_to_path.get(getattr(s, "file_id", ""))
-                    if not f_path or f_path not in file_contents:
+                    if not f_path or f_path not in lines_by_path:
                         continue
-                    code = file_contents[f_path]
-                    lines = code.splitlines()
-                    s_lines = lines[s.start_line - 1 : s.end_line]
+                    s_lines = lines_by_path[f_path][s.start_line - 1 : s.end_line]
                     body = "\n".join(s_lines)
 
-                    for other_name, other_ids in symbols_by_name.items():
-                        if other_name == s.name:
-                            continue
-                        if len(other_name) >= 3 and re.search(rf"\b{re.escape(other_name)}\s*\(", body):
-                            for other_sid in other_ids:
+                    called_names = dict.fromkeys(re.findall(r"\b([\w$]{3,})\s*\(", body))
+                    for other_name in called_names:
+                        if other_name != s.name:
+                            for other_sid in symbols_by_name.get(other_name, ()):
                                 edges.append(
                                     GraphEdge(
                                         source_id=s.stable_id,

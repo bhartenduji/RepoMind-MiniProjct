@@ -44,13 +44,15 @@ class IndexBuilder:
         embedding_service = await self.service.get_embedding_service()
 
         # Load file contents from disk if repository path exists
-        repo_root = Path(repo.path) if repo.path else None
+        repo_root = Path(repo.path).resolve() if repo.path else None
         file_contents: dict[str, str] = {}
         if repo_root and repo_root.exists():
             for f in files:
+                if f.file_type in {"generated", "binary"}:
+                    continue
                 try:
-                    f_full = repo_root / f.path
-                    if f_full.exists() and f_full.is_file():
+                    f_full = (repo_root / f.path).resolve()
+                    if f_full.is_relative_to(repo_root) and f_full.is_file():
                         file_contents[f.path] = f_full.read_text(encoding="utf-8", errors="ignore")
                 except Exception as e:
                     logger.debug(f"Could not read content for {f.path}: {e}")
@@ -100,6 +102,8 @@ class IndexBuilder:
         file_id_map = {f.id: f for f in files}
 
         for f in target_files_for_vectors:
+            if f.file_type in {"generated", "binary"}:
+                continue
             f_content = file_contents.get(f.path)
             f_lines = f_content.splitlines() if f_content else []
 

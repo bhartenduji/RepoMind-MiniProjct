@@ -126,7 +126,7 @@ class FileDiscovery:
 
     def _load_gitignore(self):
         gitignore_path = self.repo_root / ".gitignore"
-        if not gitignore_path.exists():
+        if gitignore_path.is_symlink() or not gitignore_path.exists():
             return None
         
         try:
@@ -235,7 +235,7 @@ class FileDiscovery:
             return discovered
 
         for path in self.repo_root.rglob("*"):
-            if not path.is_file():
+            if path.is_symlink() or not path.is_file():
                 continue
 
             rel_path = path.relative_to(self.repo_root).as_posix()

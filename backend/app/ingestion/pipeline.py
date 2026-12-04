@@ -127,7 +127,7 @@ class IngestionPipeline:
                     kwargs = {"depth": 1}
                     if repo.branch and repo.branch not in ["main", "master", "default"]:
                         kwargs["branch"] = repo.branch
-                    token = repo.access_token or settings.github_token
+                    token = repo.access_token or (None if settings.auth_github_public else settings.github_token)
                     env = None
                     if token and safe_host.casefold() == "github.com" and clone_url.startswith("https://"):
                         auth = base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
@@ -259,7 +259,7 @@ class IngestionPipeline:
                 await self.session.flush()
 
                 # 6. Extract Symbols if source code
-                if file_record.content and file_record.language:
+                if file_record.content and file_record.language and file_record.file_type != "generated":
                     extractor = SymbolExtractor(
                         repo_id=self.repository_id,
                         file_path=file_record.path,

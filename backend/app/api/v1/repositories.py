@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 
 from app.db.engine import get_session
 from app.db.models import RepositoryModel, JobModel, FileModel, SymbolModel, AnalysisModel, WorkflowModel, WorkspaceResult
@@ -20,6 +21,14 @@ from app.knowledge.service import get_knowledge_service
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 logger = get_logger("api.repositories")
+_HOSTED_GITHUB_URL = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/?", re.IGNORECASE)
+
+
+def _validate_hosted_source(url: str | None, path: str | None) -> None:
+    if path is not None:
+        raise HTTPException(422, "Server folder paths are unavailable in the hosted workspace. Use a GitHub URL.")
+    if url is not None and not _HOSTED_GITHUB_URL.fullmatch(url):
+        raise HTTPException(422, "Use an HTTPS GitHub repository URL in the hosted workspace.")
 
 
 def _to_response(repo: RepositoryModel) -> RepositoryResponse:
@@ -49,6 +58,11 @@ async def create_repository(
     request: Request,
     session: AsyncSession = Depends(get_session)
 ):
+    settings = get_settings()
+    if settings.auth_github_public:
+        _validate_hosted_source(data.url, data.path)
+        if data.source == RepositorySource.LOCAL:
+            raise HTTPException(422, "Use a GitHub repository in the hosted workspace.")
     # Validate based on source type
     if data.source == RepositorySource.LOCAL:
         if not data.path:
@@ -73,7 +87,7 @@ async def create_repository(
         branch=data.branch or "main",
         description=data.description,
         access_token=data.access_token,
-        owner_user_id=getattr(request.state, "auth_user_id", None) if get_settings().auth_required else None,
+        owner_user_id=getattr(request.state, "auth_user_id", None) if settings.auth_required else None,
         status=RepositoryStatus.REGISTERED.value,
     )
     session.add(repo)
@@ -93,6 +107,9 @@ async def update_repository(
     repo = await session.get(RepositoryModel, repository_id)
     if not repo or repo.status == RepositoryStatus.REMOVED.value:
         raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
+
+    if get_settings().auth_github_public:
+        _validate_hosted_source(data.url, data.path)
 
     if data.name is not None:
         repo.name = data.name

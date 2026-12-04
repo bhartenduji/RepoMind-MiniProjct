@@ -107,12 +107,19 @@ async def test_oauth_provider_state_and_session(auth_settings, client, monkeypat
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("verified", "expected"),
-    [(True, "complete"), (False, "failed")],
+    ("public", "outside_verified", "allowlisted_verified", "expected_email"),
+    [
+        (False, True, True, "work@example.org"),
+        (False, True, False, None),
+        (True, True, True, "work@example.org"),
+        (True, True, False, "outside@example.net"),
+        (True, False, False, None),
+    ],
 )
 async def test_github_oauth_exchanges_code_and_checks_verified_allowlist(
-    auth_settings, client, monkeypatch, verified, expected,
+    auth_settings, client, monkeypatch, public, outside_verified, allowlisted_verified, expected_email,
 ):
+    monkeypatch.setenv("AUTH_GITHUB_PUBLIC", str(public))
     responses = []
     start = await client.get(f"{PREFIX}/auth/github/start")
     assert start.is_redirect
@@ -136,8 +143,8 @@ async def test_github_oauth_exchanges_code_and_checks_verified_allowlist(
         assert request.url.host == "api.github.com"
         assert request.headers["Authorization"] == "Bearer github-test-token"
         return httpx.Response(200, json=[
-            {"email": "outside@example.net", "primary": True, "verified": True},
-            {"email": "Work@Example.org", "primary": False, "verified": verified},
+            {"email": "outside@example.net", "primary": True, "verified": outside_verified},
+            {"email": "Work@Example.org", "primary": False, "verified": allowlisted_verified},
         ])
 
     make_client = httpx.AsyncClient
@@ -149,23 +156,74 @@ async def test_github_oauth_exchanges_code_and_checks_verified_allowlist(
         f"{PREFIX}/auth/github/callback",
         params={"state": query["state"][0], "code": "test-code"},
     )
-    assert callback.headers["location"] == f"/?auth={expected}"
+    assert callback.headers["location"] == ("/?auth=complete" if expected_email else "/?auth=failed")
     assert responses == ["/login/oauth/access_token", "/user/emails"]
     status = (await client.get(f"{PREFIX}/auth/status")).json()
-    if verified:
-        assert status["user"]["email"] == "work@example.org"
+    if expected_email:
+        assert status["user"]["email"] == expected_email
         assert status["user"]["provider"] == "github"
         assert "github-test-token" not in callback.headers["set-cookie"]
         assert (await client.get(f"{PREFIX}/repositories")).status_code == 200
         await client.post(f"{PREFIX}/auth/logout", headers=ORIGIN)
-        monkeypatch.setenv("AUTH_REQUIRED", "false")
-        password = await client.post(
-            f"{PREFIX}/auth/register", headers=ORIGIN,
-            json={"email": "work@example.org", "password": "password-not-linked"},
-        )
-        assert password.status_code == 409
+        if not public:
+            monkeypatch.setenv("AUTH_REQUIRED", "false")
+            password = await client.post(
+                f"{PREFIX}/auth/register", headers=ORIGIN,
+                json={"email": expected_email, "password": "password-not-linked"},
+            )
+            assert password.status_code == 409
     else:
         assert status["user"] is None
+
+
+@pytest.mark.asyncio
+async def test_public_github_keeps_workspace_isolation(auth_settings, client, monkeypatch, tmp_path):
+    monkeypatch.setenv("AUTH_GITHUB_PUBLIC", "true")
+    repos = f"{PREFIX}/repositories"
+    assert (await client.get(repos)).status_code == 401
+
+    async def verified_email(settings, provider, code, verifier):
+        return code
+
+    monkeypatch.setattr(auth, "_verified_email", verified_email)
+
+    async def sign_in(provider, email):
+        start = await client.get(f"{PREFIX}/auth/{provider}/start")
+        state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+        return await client.get(f"{PREFIX}/auth/{provider}/callback", params={"state": state, "code": email})
+
+    assert (await sign_in("github", "work@example.org")).headers["location"] == "/?auth=complete"
+    existing = await client.post(repos, headers=ORIGIN, json={
+        "name": "Owner's repository", "source": "git_url", "url": "https://github.com/org/project",
+    })
+    assert existing.status_code == 201
+    repo_id = existing.json()["id"]
+
+    assert (await sign_in("google", "visitor@example.net")).headers["location"] == "/?auth=failed"
+    assert (await sign_in("github", "visitor@example.net")).headers["location"] == "/?auth=complete"
+    assert (await client.get(repos)).json()["repositories"] == []
+    assert (await client.get(f"{repos}/{repo_id}")).status_code == 404
+    assert (await client.post(f"{repos}/{repo_id}/index", headers=ORIGIN)).status_code == 404
+
+    local = await client.post(repos, headers=ORIGIN, json={
+        "name": "Local checkout", "source": "local", "path": str(tmp_path),
+    })
+    assert local.status_code == 422
+    manual_path = await client.post(repos, headers=ORIGIN, json={
+        "name": "GitHub checkout", "source": "git_url", "url": "https://github.com/org/visitor", "path": str(tmp_path),
+    })
+    assert manual_path.status_code == 422
+    visitor = await client.post(repos, headers=ORIGIN, json={
+        "name": "Visitor's repository", "source": "git_url", "url": "https://github.com/org/visitor",
+    })
+    assert visitor.status_code == 201
+    assert (await client.patch(f"{repos}/{visitor.json()['id']}", headers=ORIGIN, json={"path": str(tmp_path)})).status_code == 422
+    assert (await client.patch(f"{repos}/{visitor.json()['id']}", headers=ORIGIN, json={"url": "https://example.net/repo"})).status_code == 422
+
+    config_change = await client.post(f"{PREFIX}/auth/providers/configure", headers=ORIGIN, json={
+        "github_client_id": "replacement", "github_client_secret": "replacement-secret",
+    })
+    assert config_change.status_code == 403
 
 
 @pytest.mark.asyncio
