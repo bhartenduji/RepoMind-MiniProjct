@@ -8,7 +8,8 @@ interface WorkflowStepItem {
   agent: string;
   status: 'pending' | 'running' | 'success' | 'failed' | 'degraded' | 'skipped';
   summary: string;
-  details?: any;
+  pytestOutput?: string;
+  cases?: Array<{ id: string; outcome: string }>;
 }
 
 export function useWorkspaceWorkflow(selectedRepoId: string) {
@@ -24,7 +25,7 @@ export function useWorkspaceWorkflow(selectedRepoId: string) {
   const [activeTab, setActiveTab] = useState<'agent_trace' | 'evidence' | 'diff'>('agent_trace');
   const [error, setError] = useState<string | null>(null);
 
-  const initialPhases = [
+  const initialPhases: Omit<WorkflowStepItem, 'status'>[] = [
     { id: '1', phase: 'PLAN', agent: 'ChangePlannerAgent', summary: 'Formulating step execution graph & goal decomposition' },
     { id: '2', phase: 'EXPLORE', agent: 'RepositoryExplorerAgent', summary: 'Searching repository AST & semantic embeddings' },
     { id: '3', phase: 'ANALYZE', agent: 'BugOrArchAnalystAgent', summary: 'Investigating structural logic & dependency constraints' },
@@ -113,8 +114,14 @@ export function useWorkspaceWorkflow(selectedRepoId: string) {
         });
         const verification = wf.verification_results;
         if (verification?.status) {
-          stagedSteps[5].status = verification.passed ? 'success' : verification.status === 'BLOCKED' ? 'skipped' : 'failed';
-          stagedSteps[5].summary = verification.status + ' · ' + verification.tests_executed + ' tests executed.';
+          const step = stagedSteps[5];
+          const counts = verification.test_summary;
+          step.status = verification.passed ? 'success' : ['BLOCKED', 'SKIPPED'].includes(verification.status) ? 'skipped' : 'failed';
+          step.summary = counts && verification.status !== 'BLOCKED'
+            ? `${counts.passed} passed · ${counts.failed} failed · ${counts.skipped} skipped · ${counts.errors} errors`
+            : verification.error_message || verification.status + ' · ' + verification.tests_executed + ' tests executed.';
+          step.cases = counts?.cases;
+          step.pytestOutput = verification.output_log;
         }
         terminal = ['completed', 'failed', 'cancelled'].includes(wf.status);
         if (terminal) {

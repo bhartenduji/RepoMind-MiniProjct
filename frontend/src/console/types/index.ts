@@ -341,6 +341,12 @@ export interface WorkflowDetailResponse {
     status: string;
     tests_executed: number;
     passed: boolean;
+    test_summary?: {
+      passed: number; failed: number; skipped: number; errors: number;
+      cases?: Array<{ id: string; outcome: string }>;
+    };
+    output_log?: string;
+    error_message?: string;
     environment?: string;
     output?: string;
     exit_code?: number;

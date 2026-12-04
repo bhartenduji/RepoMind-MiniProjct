@@ -1,4 +1,5 @@
 import time
+import shlex
 from copy import deepcopy
 from dataclasses import replace
 import asyncio
@@ -228,18 +229,33 @@ class WorkflowOrchestrator:
             self._check_safety_bounds()
             self.state.current_phase = WorkflowPhase.VERIFY
             await self._persist_to_db(StatusEnum.RUNNING.value)
-            if self.repo_path and Path(self.repo_path).is_dir():
-                # Generated candidates are deliberately skipped until their
-                # fixtures and assertions are completed; execute existing tests.
+            candidates = self.state.proposed_changes["tests"]
+            if not candidates:
+                self.state.verification_results = {
+                    "status": "SKIPPED", "tests_executed": 0, "passed": False,
+                    "environment": "docker_sandbox",
+                    "error_message": "No generated pytest suite to execute.",
+                }
+            elif self.repo_path and Path(self.repo_path).is_dir():
+                # Overlay candidates only in the disposable checkout. Naming the
+                # files explicitly keeps other repository tests out of this run.
+                files = {test["test_path"]: test["code"] for test in candidates}
+                command = shlex.join(["python", "-m", "pytest", "-v", "--color=no",
+                                      "--noconftest", "-c", "/dev/null", "--rootdir=.",
+                                      "--tb=short", "-rs", "--", *files])
                 verification = await asyncio.to_thread(
                     VerificationService().verify_with_repair_loop,
                     workspace_path=self.repo_path,
-                    test_command="python -m pytest -q",
+                    test_command=command, initial_files=files,
                     max_attempts=1,
                 )
+                summary = verification.test_summary
                 self.state.verification_results = {
                     "status": verification.status,
-                    "tests_executed": verification.test_summary.get("total", 0),
+                    "tests_executed": summary["passed"] + summary["failed"],
+                    "test_summary": summary,
+                    "test_files": list(files),
+                    "command": command,
                     "passed": verification.passed,
                     "environment": "docker_sandbox",
                     "output_log": verification.output_log[-4000:],

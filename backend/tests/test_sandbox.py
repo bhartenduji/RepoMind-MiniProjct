@@ -74,6 +74,37 @@ def test_verifier_repair_loop_bounded(sample_workspace):
     assert run_res.attempts_count == 1
 
 
+def test_runner_packet_contains_generated_suite_and_keeps_checkout_intact(sample_workspace):
+    from io import BytesIO
+    from zipfile import ZipFile
+    from app.sandbox.socket_runner import pack_workspace
+
+    tests = sample_workspace / "tests"
+    tests.mkdir()
+    existing = tests / "test_math.py"
+    existing.write_text("original")
+    (sample_workspace / ".env").write_text("private")
+    packet = pack_workspace(sample_workspace, "python -m pytest -v tests/test_math.py",
+                            {"tests/test_math.py": "generated"})
+    with ZipFile(BytesIO(packet)) as archive:
+        assert archive.read("src/tests/test_math.py") == b"generated"
+        assert "src/math_mod.py" in archive.namelist()
+        assert "src/.env" not in archive.namelist()
+    assert existing.read_text() == "original"
+
+
+def test_verbose_pytest_reports_individual_outcomes():
+    log = """tests/test_auth.py::test_valid PASSED [ 33%]
+tests/test_auth.py::test_missing SKIPPED (requires fixtures) [ 66%]
+tests/test_auth.py::test_invalid FAILED [100%]
+AssertionError: expected 99 passed
+================ 1 failed, 1 passed, 1 skipped in 0.01s ================
+"""
+    result = VerificationService().parse_pytest_output(log, "")
+    assert [case["outcome"] for case in result["cases"]] == ["passed", "skipped", "failed"]
+    assert result["passed"] == result["failed"] == result["skipped"] == 1
+
+
 def test_proposal_manager_lifecycle():
     pm = ProposalManager()
 

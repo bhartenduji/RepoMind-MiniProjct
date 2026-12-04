@@ -8,6 +8,7 @@ from typing import Optional
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.sandbox import socket_runner
 
 logger = get_logger("sandbox.docker")
 
@@ -56,6 +57,13 @@ class DockerEngineStatus:
 
 
 def check_docker_engine() -> DockerEngineStatus:
+    runner = get_settings().sandbox_runner_socket
+    if runner:
+        try:
+            health = socket_runner.request(runner)
+            return DockerEngineStatus(True, health["ready"], health["message"])
+        except (OSError, ValueError, KeyError) as exc:
+            return DockerEngineStatus(True, False, f"Isolated Docker runner unavailable: {exc}")
     if shutil.which("docker") is None:
         return DockerEngineStatus(False, False, "Docker CLI is not on the backend's PATH.")
 
@@ -132,6 +140,19 @@ class DockerSandbox:
                     status="COMMAND_NOT_ALLOWED", memory_limit=self.memory_limit,
                     cpu_limit=self.cpu_limit, network_disabled=True)
 
+        runner = get_settings().sandbox_runner_socket
+        if self.enabled and runner:
+            start = time.monotonic()
+            try:
+                reply = socket_runner.execute(runner, Path(workspace_src), command, files_to_copy or {})
+            except (OSError, ValueError) as exc:
+                reply = {"status": "BLOCKED", "exit_code": 1, "stderr": str(exc)}
+            return SandboxExecutionResult(
+                command=command, exit_code=reply["exit_code"], status=reply["status"],
+                stdout=reply.get("stdout", ""), stderr=reply.get("stderr", ""),
+                duration_seconds=round(time.monotonic() - start, 3),
+                memory_limit="512m", cpu_limit=1.0, network_disabled=True,
+            )
         # Check docker daemon availability
         if not self.is_docker_available():
             logger.warning("Docker sandbox execution requested but Docker daemon is disabled or unreachable.")

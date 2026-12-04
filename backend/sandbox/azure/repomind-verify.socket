@@ -1,0 +1,14 @@
+[Unit]
+Description=RepoMind isolated verification socket
+After=docker.service
+Requires=docker.service
+
+[Socket]
+ListenStream=/run/repomind-verify/runner.sock
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target

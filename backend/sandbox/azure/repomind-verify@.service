@@ -1,0 +1,19 @@
+[Unit]
+Description=RepoMind isolated verification request
+
+[Service]
+DynamicUser=yes
+SupplementaryGroups=docker
+CapabilityBoundingSet=
+ExecStart=/usr/bin/python3 -I /usr/local/lib/repomind-verify/bridge.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+LimitFSIZE=1M
+RuntimeMaxSec=85
+MemoryMax=180M

@@ -1,0 +1,7 @@
+services:
+  backend:
+    environment:
+      DOCKER_SANDBOX_ENABLED: "true"
+      SANDBOX_RUNNER_SOCKET: /run/repomind-verify/runner.sock
+    volumes:
+      - /run/repomind-verify:/run/repomind-verify:ro

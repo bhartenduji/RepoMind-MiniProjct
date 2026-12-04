@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     
     # Sandbox
     docker_sandbox_enabled: bool = True
+    sandbox_runner_socket: Optional[str] = None
     local_sandbox_fallback: bool = False
     sandbox_timeout_seconds: int = 60
     sandbox_memory_limit: str = "512m"

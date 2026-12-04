@@ -1,4 +1,5 @@
 import { useWorkspaceWorkflow } from '../../services/useWorkspaceWorkflow';
+import { PytestResults } from '../../components/PytestResults';
 import React from 'react';
 import {
   TerminalSquare,
@@ -149,6 +150,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ selectedRepoId }) => {
                 </div>
                 <div className="font-mono text-[11px] text-[#008C87]">{s.agent}</div>
                 <p className="text-[11px] text-[#526477] mt-1">{s.summary}</p>
+                <PytestResults cases={s.cases} output={s.pytestOutput} />
               </div>
             ))}
           </div>

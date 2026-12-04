@@ -31,21 +31,29 @@ class VerificationService:
         failed = 0
         errors = 0
 
-        pass_match = re.search(r"(\d+)\s+passed", combined)
+        # Counts come from pytest's terminal summary. Assertion messages and
+        # test names can themselves contain phrases such as "2 passed".
+        last = next((line for line in reversed(combined.splitlines())
+                     if re.search(r"\bin [\d.]+s\s*=*\s*$", line)), "")
+        pass_match = re.search(r"(\d+)\s+passed", last)
         if pass_match:
             passed = int(pass_match.group(1))
 
-        fail_match = re.search(r"(\d+)\s+failed", combined)
+        fail_match = re.search(r"(\d+)\s+failed", last)
         if fail_match:
             failed = int(fail_match.group(1))
 
-        err_match = re.search(r"(\d+)\s+error", combined)
+        err_match = re.search(r"(\d+)\s+error", last)
         if err_match:
             errors = int(err_match.group(1))
 
-        skipped_match = re.search(r"(\d+)\s+skipped", combined)
+        skipped_match = re.search(r"(\d+)\s+skipped", last)
         skipped = int(skipped_match.group(1)) if skipped_match else 0
         return {
+            "cases": [{"id": match[1], "outcome": match[2].lower()}
+                      for match in re.finditer(
+                          r"^([^\r\n]+?::[^\r\n]+?) +(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)\b",
+                          combined, re.MULTILINE)],
             "skipped": skipped,
             "passed": passed,
             "failed": failed,
@@ -97,7 +105,7 @@ class VerificationService:
                     test_summary=summary,
                     iterations=iterations,
                     output_log=res.stderr or res.stdout,
-                    error_message="Sandbox execution blocked (Docker unavailable/disabled).",
+                    error_message=res.stderr or "Sandbox execution blocked.",
                 )
 
             if passed:
