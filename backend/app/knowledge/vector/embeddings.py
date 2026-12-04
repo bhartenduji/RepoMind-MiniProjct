@@ -131,10 +131,10 @@ class EmbeddingService:
             return []
 
         def _do_embed() -> list[list[float]]:
-            if self._onnx is not None:
-                return self._onnx.encode(texts)
-            if not self._is_fallback and self._model is not None:
+            if self._onnx is not None or self._model is not None:
                 try:
+                    if self._onnx is not None:
+                        return self._onnx.encode(texts)
                     embeddings = self._model.encode(
                         texts,
                         convert_to_numpy=True,
@@ -143,7 +143,7 @@ class EmbeddingService:
                     )
                     return [emb.tolist() for emb in embeddings]
                 except Exception as e:
-                    logger.warning(f"SentenceTransformer encoding failed ({e}), falling back to hash embedding")
+                    logger.warning(f"Embedding inference failed ({e}), falling back to hash embedding")
 
             # Fallback
             return [self._fallback_embed(t) for t in texts]
