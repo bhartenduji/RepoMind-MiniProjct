@@ -13,7 +13,8 @@ from app.api.v1 import auth, verification as verification_api
 from app.core.config import Settings
 from app.db.auth_models import AuthSession
 from app.db.engine import get_session_factory
-from app.db.models import JobModel, RepositoryModel, WorkflowModel, WorkspaceResult
+from app.db.models import JobModel, RepositoryModel, SymbolModel, WorkflowModel, WorkspaceResult
+from app.knowledge.index_builder import IndexBuilder
 from app.orchestration.workflow import WorkflowOrchestrator
 from app.parsers.treesitter import SymbolExtractor
 from app.sandbox import docker_sandbox
@@ -129,6 +130,35 @@ async def test_repository_index_reservation_and_status_progress(client):
     assert status.status_code == 200
     assert status.json()["latest_job"]["progress"] == pytest.approx(0.37)
     assert status.json()["pipeline"]["index"] == "running"
+
+
+@pytest.mark.asyncio
+async def test_index_keeps_same_line_symbols_distinct_after_reindex(client, monkeypatch, tmp_path):
+    async def skip_knowledge_index(*args, **kwargs):
+        pass
+
+    monkeypatch.setattr(IndexBuilder, "build_for_repository", skip_knowledge_index)
+    source = tmp_path / "widget.min.js"
+    code = "class Widget { draw() { return 1; } draw() { return 2; } draw() { return 3; } }\n"
+    source.write_text(code, encoding="utf-8")
+    repo_id = await _seed_repo(str(tmp_path))
+
+    async def index_and_get_draw_ids():
+        response = await client.post(f"/api/v1/repositories/{repo_id}/index")
+        assert response.status_code == 200
+        status = await client.get(f"/api/v1/repositories/{repo_id}/status")
+        assert status.json()["latest_job"]["status"] == "completed"
+        async with get_session_factory()() as session:
+            ids = await session.scalars(select(SymbolModel.stable_id).where(
+                SymbolModel.repository_id == repo_id,
+                SymbolModel.qualified_name == "Widget.draw",
+            ))
+            return list(ids)
+
+    first_ids = await index_and_get_draw_ids()
+    assert len(first_ids) == len(set(first_ids)) == 3
+    source.write_text(code + "// comment\n", encoding="utf-8")
+    assert set(await index_and_get_draw_ids()) == set(first_ids)
 
 
 @pytest.mark.asyncio

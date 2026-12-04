@@ -3,6 +3,7 @@ import base64
 import os
 import re
 import tempfile
+from collections import defaultdict
 from urllib.parse import urlsplit, urlunsplit
 from pathlib import Path
 from typing import Optional
@@ -189,12 +190,17 @@ class IngestionPipeline:
             # 5. Process Discovered Files (Incremental)
             total_discovered = len(discovered_files)
             seen_stable_ids: set[str] = set()
+            stable_ids_by_file: dict[str, set[str]] = defaultdict(set)
+            next_symbol_suffix: dict[str, int] = {}
 
             # Pre-load existing symbol stable_ids to avoid uniqueness conflicts
-            sym_stmt = select(SymbolModel.stable_id).where(SymbolModel.repository_id == self.repository_id)
+            sym_stmt = select(SymbolModel.file_id, SymbolModel.stable_id).where(
+                SymbolModel.repository_id == self.repository_id
+            )
             existing_syms = await self.session.execute(sym_stmt)
-            for sid in existing_syms.scalars().all():
+            for file_id, sid in existing_syms:
                 seen_stable_ids.add(sid)
+                stable_ids_by_file[file_id].add(sid)
 
             for idx, discovered in enumerate(discovered_files):
                 # Update progress periodically
@@ -223,6 +229,7 @@ class IngestionPipeline:
                     await self.session.execute(
                         delete(SymbolModel).where(SymbolModel.file_id == existing_file.id)
                     )
+                    seen_stable_ids.difference_update(stable_ids_by_file.pop(existing_file.id, ()))
                     file_model = existing_file
                     file_model.language = file_record.language
                     file_model.file_type = file_record.file_type
@@ -263,7 +270,13 @@ class IngestionPipeline:
                         for sym in extracted:
                             stable_id = sym.stable_id or f"{self.repository_id}:{file_record.path}:{sym.language}:{sym.symbol_type}:{sym.qualified_name}"
                             if stable_id in seen_stable_ids:
-                                stable_id = f"{stable_id}:L{sym.start_line}"
+                                line_id = f"{stable_id}:L{sym.start_line}"
+                                stable_id = line_id
+                                suffix = next_symbol_suffix.get(line_id, 2)
+                                while stable_id in seen_stable_ids:
+                                    stable_id = f"{line_id}:{suffix}"
+                                    suffix += 1
+                                next_symbol_suffix[line_id] = suffix
                             seen_stable_ids.add(stable_id)
 
                             symbol_model = SymbolModel(
