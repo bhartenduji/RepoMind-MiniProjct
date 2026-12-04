@@ -168,10 +168,6 @@ def resolve_import(import_record, module_map):
         if not module_name:
             return None
 
-        # First check exact module
-        if module_name in module_map:
-            return module_map[module_name]
-
         # Sometimes imported name itself
         # represents a submodule:
         #
@@ -192,6 +188,12 @@ def resolve_import(import_record, module_map):
                 return module_map[
                     combined_module
                 ]
+
+        # Resolve an explicitly imported submodule before falling back to
+        # the package. For `from flask import cli`, `flask.cli` must win over
+        # `flask` when both are present in the repository map.
+        if module_name in module_map:
+            return module_map[module_name]
 
         return find_parent_module(
             module_name,

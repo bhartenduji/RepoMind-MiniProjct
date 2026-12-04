@@ -1,0 +1,133 @@
+import pytest
+import tempfile
+import os
+
+
+@pytest.mark.asyncio
+async def test_create_local_repository(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        response = await client.post("/api/v1/repositories", json={
+            "name": "test-repo",
+            "source": "local",
+            "path": tmpdir,
+            "description": "A test repository"
+        })
+        assert response.status_code == 201
+        data = response.json()
+        assert data["name"] == "test-repo"
+        assert data["source"] == "local"
+        assert data["status"] == "registered"
+        assert "id" in data
+
+
+@pytest.mark.asyncio
+async def test_list_repositories(client):
+    response = await client.get("/api/v1/repositories")
+    assert response.status_code == 200
+    data = response.json()
+    assert "repositories" in data
+    assert "total" in data
+
+
+@pytest.mark.asyncio
+async def test_get_repository_not_found(client):
+    response = await client.get("/api/v1/repositories/nonexistent")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_create_local_repo_invalid_path(client):
+    response = await client.post("/api/v1/repositories", json={
+        "name": "bad-repo",
+        "source": "local",
+        "path": "/nonexistent/path/that/doesnt/exist"
+    })
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio 
+async def test_path_traversal_rejected(client):
+    response = await client.post("/api/v1/repositories", json={
+        "name": "evil-repo",
+        "source": "local",
+        "path": "../../etc/passwd"
+    })
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_create_and_get_repository(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        create_resp = await client.post("/api/v1/repositories", json={
+            "name": "my-project",
+            "source": "local",
+            "path": tmpdir
+        })
+        assert create_resp.status_code == 201
+        repo_id = create_resp.json()["id"]
+        
+        get_resp = await client.get(f"/api/v1/repositories/{repo_id}")
+        assert get_resp.status_code == 200
+        assert get_resp.json()["id"] == repo_id
+        assert get_resp.json()["name"] == "my-project"
+
+
+@pytest.mark.asyncio
+async def test_delete_repository(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        create_resp = await client.post("/api/v1/repositories", json={
+            "name": "deletable-repo",
+            "source": "local",
+            "path": tmpdir
+        })
+        repo_id = create_resp.json()["id"]
+        
+        del_resp = await client.delete(f"/api/v1/repositories/{repo_id}")
+        assert del_resp.status_code == 204
+        
+        # Should now be "not found" (soft deleted)
+        get_resp = await client.get(f"/api/v1/repositories/{repo_id}")
+        assert get_resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_create_and_patch_repository_with_token(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        resp = await client.post("/api/v1/repositories", json={
+            "name": "token-repo",
+            "source": "local",
+            "path": tmpdir,
+            "access_token": "ghp_secrettoken123"
+        })
+        assert resp.status_code == 201
+        data = resp.json()
+        assert data["has_access_token"] is True
+        repo_id = data["id"]
+
+        patch_resp = await client.patch(f"/api/v1/repositories/{repo_id}", json={
+            "description": "Updated repository description",
+            "branch": "develop",
+        })
+        assert patch_resp.status_code == 200
+        patch_data = patch_resp.json()
+        assert patch_data["description"] == "Updated repository description"
+        assert patch_data["branch"] == "develop"
+
+
+@pytest.mark.asyncio
+async def test_list_repository_files_empty(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        resp = await client.post("/api/v1/repositories", json={
+            "name": "files-repo",
+            "source": "local",
+            "path": tmpdir
+        })
+        repo_id = resp.json()["id"]
+
+        files_resp = await client.get(f"/api/v1/repositories/{repo_id}/files")
+        assert files_resp.status_code == 200
+        files_data = files_resp.json()
+        assert "files" in files_data
+        assert files_data["total"] == 0
+        assert files_data["repository_id"] == repo_id
+

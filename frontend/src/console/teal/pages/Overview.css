@@ -1,0 +1,286 @@
+/* RepoMind Overview Dashboard Stylesheet — Teal & White Light Theme (Exact Match to Reference) */
+
+.overview-dashboard {
+  --bg-primary: #F5F7FA;
+  --bg-card: #FFFFFF;
+  --accent-teal: #008C87;
+  --accent-teal-hover: #007873;
+  --accent-light: #E6F5F3;
+  --text-navy: #102033;
+  --text-secondary: #526477;
+  --text-muted: #8491A3;
+  --border-color: #E0E6ED;
+
+  position: relative;
+  width: 100%;
+  color: var(--text-navy);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Hero Cards */
+.hero-card-left {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FAFEFE 50%, #ECF9F8 100%);
+  border: 1px solid #E0E8F0;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+  position: relative;
+  overflow: hidden;
+  min-height: 420px;
+}
+
+.hero-card-right {
+  background: #FFFFFF;
+  border: 1px solid #E0E8F0;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 420px;
+}
+
+@media (min-width: 1024px) {
+  .hero-card-left,
+  .hero-card-right {
+    height: 425px;
+  }
+}
+
+/* Floating Feature Cards on Hero Cube */
+.hero-floating-card {
+  background: #fff;
+  border: 1px solid rgba(0, 140, 135, 0.22);
+  border-radius: 10px;
+  padding: 5px 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 4px 14px -2px rgba(16, 32, 51, 0.07), 0 1px 4px -1px rgba(0, 140, 135, 0.10);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.hero-floating-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 140, 135, 0.45);
+  box-shadow: 0 8px 18px -2px rgba(0, 140, 135, 0.16);
+}
+
+.hero-float-1 {
+  animation: heroFloat1 3.4s ease-in-out infinite;
+}
+.hero-float-2 {
+  animation: heroFloat2 3.8s ease-in-out infinite 0.6s;
+}
+.hero-float-3 {
+  animation: heroFloat3 3.6s ease-in-out infinite 1.2s;
+}
+.hero-float-4 {
+  animation: heroFloat4 4.0s ease-in-out infinite 1.8s;
+}
+.hero-float-cube {
+  animation: heroFloatCube 4.2s ease-in-out infinite;
+}
+
+@keyframes heroFloat1 {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes heroFloat2 {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes heroFloat3 {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes heroFloat4 {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes heroFloatCube {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+.overview-pipeline {
+  background: #f7fbfb;
+  border: 1px solid #dce8e9;
+  border-radius: 12px;
+  padding: 8px clamp(4px, 1vw, 14px);
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-pipeline .animate-pipeline-pulse,
+  .hero-floating-card,
+  .hero-float-cube { animation: none; }
+}
+
+/* Pipeline Animated Traveling Pulse */
+@keyframes pipelinePulse {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.animate-pipeline-pulse {
+  animation: pipelinePulse 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Metric Cards */
+.metric-tile {
+  background: #FFFFFF;
+  border: 1px solid #E0E8F0;
+  border-radius: 14px;
+  padding: 14px 18px;
+  box-shadow: 0 3px 12px -2px rgba(15, 23, 42, 0.04), 0 1px 4px -1px rgba(15, 23, 42, 0.02);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.metric-tile:hover {
+  transform: translateY(-1px);
+  border-color: #CBD5E1;
+  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.06);
+}
+
+.metric-icon-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Quick Actions Bar */
+.quick-actions-bar {
+  background: #FFFFFF;
+  border: 1px solid #E0E8F0;
+  border-radius: 14px;
+  padding: 10px 16px;
+  box-shadow: 0 3px 12px -2px rgba(15, 23, 42, 0.04), 0 1px 4px -1px rgba(15, 23, 42, 0.02);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 54px;
+}
+
+.action-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.action-pill-btn.active {
+  background: var(--accent-teal);
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 140, 135, 0.25);
+}
+
+.action-pill-btn.active:hover {
+  background: var(--accent-teal-hover);
+}
+
+.action-pill-btn.neutral {
+  background: #FFFFFF;
+  color: var(--text-navy);
+  border: 1px solid var(--border-color);
+}
+
+.action-pill-btn.neutral:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+/* Bottom Panels */
+.bottom-panel {
+  background: #FFFFFF;
+  border: 1px solid #E0E8F0;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+}
+
+.action-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.action-pill-btn.active {
+  background: var(--accent-teal);
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 140, 135, 0.25);
+}
+
+.action-pill-btn.active:hover {
+  background: var(--accent-teal-hover);
+}
+
+.action-pill-btn.neutral {
+  background: #FFFFFF;
+  color: var(--text-navy);
+  border: 1px solid var(--border-color);
+}
+
+.action-pill-btn.neutral:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+/* Bottom Panels */
+.bottom-panel {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+/* Radar Target Rings in Chamber */
+.chamber-radar-ring {
+  border-radius: 50%;
+  position: absolute;
+  pointer-events: none;
+}
+
+.radar-ring-1 {
+  width: 170px;
+  height: 170px;
+  border: 1px dashed rgba(0, 140, 135, 0.25);
+}
+
+.radar-ring-2 {
+  width: 130px;
+  height: 130px;
+  border: 1px solid rgba(0, 140, 135, 0.2);
+}
+
+.radar-ring-3 {
+  width: 90px;
+  height: 90px;
+  background: radial-gradient(circle, rgba(0, 140, 135, 0.1) 0%, transparent 70%);
+}

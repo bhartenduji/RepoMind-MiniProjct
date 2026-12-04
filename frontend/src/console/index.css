@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #d8d0c3;
+  --bg-secondary: #f6f4ef;
+  --bg-tertiary: #ebe6dc;
+  --bg-glass: rgba(249, 247, 242, 0.9);
+  --text-primary: #231f1c;
+  --text-secondary: #4a423b;
+  --text-muted: #766d63;
+  --border-color: #ddd6ca;
+  --border-light: #ffffff;
+  --accent-primary: #2a241f;
+  --accent-sky: #3d6f9e;
+  --accent-mint: #2ea37c;
+  --accent-peach: #d9534f;
+  --accent-lavender: #665682;
+  --accent-rose: #d9534f;
+  color-scheme: light;
+}
+
+html {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, .font-heading {
+  font-family: 'Plus Jakarta Sans', 'Space Grotesk', 'Inter', sans-serif;
+}
+
+code, pre, .font-mono {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(105, 95, 82, 0.35);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(70, 62, 52, 0.55);
+}
+
+.graph-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.graph-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 6px;
+}
+.graph-scrollbar::-webkit-scrollbar-thumb {
+  background: #c7bfb2;
+  border-radius: 6px;
+}
+.graph-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3d352e;
+}
+
+/* Light Mode: Warm Skeuomorphic Raised Surfaces */
+.glass-surface,
+.vercel-card,
+.clean-surface,
+.obsidian-card {
+  background: linear-gradient(180deg, #fcfbf8 0%, #f1eee7 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 20px;
+  color: #231f1c;
+  box-shadow:
+    0 10px 26px rgba(45, 36, 26, 0.08),
+    0 2px 5px rgba(45, 36, 26, 0.05),
+    inset 0 1px 0 #ffffff;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.24s ease;
+}
+
+.glass-surface:hover,
+.vercel-card:hover,
+.clean-surface:hover,
+.obsidian-card:hover {
+  transform: translateY(-4px);
+  border-color: #ffffff;
+  box-shadow:
+    0 18px 34px rgba(45, 36, 26, 0.13),
+    0 4px 10px rgba(45, 36, 26, 0.06),
+    inset 0 1px 0 #ffffff;
+}
+
+/* Primary Buttons */
+.btn-primary,
+.btn-cyan,
+.btn-amber {
+  background: linear-gradient(180deg, #3c342e 0%, #231e1a 100%);
+  color: #faf8f4;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.625rem 1.35rem;
+  font-size: 0.85rem;
+  box-shadow:
+    0 6px 14px rgba(36, 28, 20, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-primary:hover,
+.btn-cyan:hover,
+.btn-amber:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1.5px);
+  box-shadow: 0 10px 20px rgba(36, 28, 20, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.btn-primary:active,
+.btn-cyan:active,
+.btn-amber:active {
+  transform: translateY(1px);
+}
+
+.btn-secondary {
+  background: linear-gradient(180deg, #ffffff 0%, #ece8df 100%);
+  color: #26201c;
+  font-weight: 650;
+  border: 1px solid #d9d2c5;
+  border-radius: 999px;
+  padding: 0.625rem 1.35rem;
+  font-size: 0.85rem;
+  box-shadow: 0 3px 8px rgba(45, 36, 26, 0.08), inset 0 1px 0 #ffffff;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(45, 36, 26, 0.12), inset 0 1px 0 #ffffff;
+}
+
+.bg-pastel-mesh {
+  background: linear-gradient(145deg, #ded7ca 0%, #cfc7b9 100%);
+}
+
+.bg-dot-pattern {
+  background-image: radial-gradient(rgba(74, 65, 55, 0.18) 1px, transparent 1px);
+  background-size: 20px 20px;
+}

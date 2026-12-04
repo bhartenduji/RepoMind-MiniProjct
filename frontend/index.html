@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<script>
+  // Set the saved workspace palette before stylesheets or React can paint.
+  if (!/^\/(docs|guide|blog|changelog)\/?$/.test(location.pathname)) {
+    let dark = false;
+    try { dark = localStorage.getItem('repomind_theme_v2') === 'dark'; } catch {}
+    document.documentElement.classList.add('workspace-theme', dark ? 'dark' : 'light');
+  }
+</script>
+<style>html.workspace-theme.dark { color-scheme: dark; background-color: #181310; }</style>
+<meta name="theme-color" content="#140a05" />
+<meta name="description" content="Explore a repository, trace its dependencies, investigate findings and verify proposed changes with RepoMind." />
+<link rel="icon" href="/repomind-logo.svg" /><title>RepoMind — Repository intelligence</title>
+</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>

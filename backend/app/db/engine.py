@@ -1,0 +1,84 @@
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.orm import DeclarativeBase
+from app.core.config import get_settings
+from app.core.logging import get_logger
+
+logger = get_logger("db")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+_engine = None
+_session_factory = None
+
+
+def get_engine():
+    global _engine
+    if _engine is None:
+        settings = get_settings()
+        _engine = create_async_engine(
+            settings.database_url,
+            echo=settings.debug and settings.environment.value == "development",
+            pool_pre_ping=True,
+        )
+        logger.info(f"Database engine created: {settings.database_url.split('://')[0]}")
+    return _engine
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = async_sessionmaker(
+            get_engine(),
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+    return _session_factory
+
+
+def set_session_factory(factory: async_sessionmaker[AsyncSession] | None) -> None:
+    global _session_factory
+    _session_factory = factory
+
+
+
+async def get_session():
+    factory = get_session_factory()
+    async with factory() as session:
+        try:
+            yield session
+        finally:
+            await session.close()
+
+
+async def init_db():
+    """Create tables. Use Alembic for production migrations."""
+    engine = get_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        from sqlalchemy import inspect, text
+
+        columns = await conn.run_sync(
+            lambda sync_conn: {column["name"] for column in inspect(sync_conn).get_columns("repositories")}
+        )
+        if "access_token" not in columns:
+            await conn.execute(text("ALTER TABLE repositories ADD COLUMN access_token TEXT"))
+        if "owner_user_id" not in columns:
+            await conn.execute(text(
+                "ALTER TABLE repositories ADD COLUMN owner_user_id VARCHAR(36) REFERENCES auth_users(id)"
+            ))
+        await conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_repositories_owner_user_id ON repositories(owner_user_id)"
+        ))
+    logger.info("Database tables created and synchronized")
+
+
+async def close_db():
+    global _engine, _session_factory
+    if _engine:
+        await _engine.dispose()
+        _engine = None
+        _session_factory = None
+        logger.info("Database connections closed")

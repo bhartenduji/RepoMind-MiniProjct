@@ -1,5 +1,39 @@
+import json
+
 import torch
-from torch.utils.data import Dataset
+
+from torch.utils.data import Dataset, DataLoader
+from tokenizers import Tokenizer
+
+
+TOKENIZER_PATH = (
+    "data/processed/code_tokenizer/tokenizer.json"
+)
+
+TRAIN_PATH = (
+    "data/processed/bug_classifier_splits/train.json"
+)
+
+VAL_PATH = (
+    "data/processed/bug_classifier_splits/validation.json"
+)
+
+TEST_PATH = (
+    "data/processed/bug_classifier_splits/test.json"
+)
+
+
+MAX_LENGTH = 256
+BATCH_SIZE = 8
+
+
+def load_json(path):
+    with open(
+        path,
+        "r",
+        encoding="utf-8"
+    ) as file:
+        return json.load(file)
 
 
 class BugPatchDataset(Dataset):
@@ -8,159 +42,283 @@ class BugPatchDataset(Dataset):
         self,
         records,
         tokenizer,
-        max_length=256,
+        max_length=256
     ):
+
         self.records = records
         self.tokenizer = tokenizer
         self.max_length = max_length
 
         vocab = tokenizer.get_vocab()
 
-        if "<PAD>" not in vocab:
-            raise ValueError(
-                "Tokenizer vocabulary does not contain <PAD>."
-            )
+        self.pad_id = vocab[
+            "<PAD>"
+        ]
 
-        if "<BOS>" not in vocab:
-            raise ValueError(
-                "Tokenizer vocabulary does not contain <BOS>."
-            )
+        self.bos_id = vocab[
+            "<BOS>"
+        ]
 
-        if "<EOS>" not in vocab:
-            raise ValueError(
-                "Tokenizer vocabulary does not contain <EOS>."
-            )
-
-        self.pad_token_id = vocab["<PAD>"]
-        self.bos_token_id = vocab["<BOS>"]
-        self.eos_token_id = vocab["<EOS>"]
-
-        if not isinstance(records, list):
-            raise TypeError(
-                "records must be a list of dictionaries."
-            )
-
-        for index, record in enumerate(records):
-
-            if not isinstance(record, dict):
-                raise TypeError(
-                    f"Record {index} is not a dictionary."
-                )
-
-            if "label" not in record:
-                raise KeyError(
-                    f"Record {index} does not contain 'label'."
-                )
-
-            if record["label"] not in (0, 1):
-                raise ValueError(
-                    f"Record {index} has invalid label: "
-                    f"{record['label']}. Expected 0 or 1."
-                )
+        self.eos_id = vocab[
+            "<EOS>"
+        ]
 
     def __len__(self):
-        return len(self.records)
 
-    def encode_patch(self, patch):
+        return len(
+            self.records
+        )
+
+    def encode_patch(
+        self,
+        patch
+    ):
 
         if patch is None:
             patch = ""
 
-        if not isinstance(patch, str):
-            patch = str(patch)
-
-        token_ids = self.tokenizer.encode(
+        encoded = self.tokenizer.encode(
             patch
-        ).ids
-
-        token_ids = (
-            [self.bos_token_id]
-            + token_ids
-            + [self.eos_token_id]
         )
 
+        token_ids = encoded.ids
+
+        # Add BOS / EOS
+        token_ids = (
+            [self.bos_id]
+            +
+            token_ids
+            +
+            [self.eos_id]
+        )
+
+        # Truncate
         if len(token_ids) > self.max_length:
 
-            content_length = (
-            self.max_length - 2
-        )
+            token_ids = token_ids[
+                :self.max_length
+            ]
 
-            head_length = (
-            content_length // 2
-        )
+            # Ensure final token is EOS
+            token_ids[-1] = (
+                self.eos_id
+            )
 
-            tail_length = (
-            content_length - head_length
-        )
+        attention_mask = [
+            1
+            for _ in token_ids
+        ]
 
-            content = token_ids[1:-1]
-
-            token_ids = (
-                [self.bos_token_id]
-                + content[:head_length]
-                + content[-tail_length:]
-                + [self.eos_token_id]
-        )
-
-            attention_mask = [
-        1
-        ] * len(token_ids)
-
-            padding_length = (
-                self.max_length
-                - len(token_ids)
+        # Padding
+        padding_length = (
+            self.max_length
+            -
+            len(token_ids)
         )
 
         if padding_length > 0:
 
             token_ids.extend(
-                [self.pad_token_id]
-                * padding_length
+                [
+                    self.pad_id
+                ]
+                *
+                padding_length
             )
 
             attention_mask.extend(
-                [0]
-                * padding_length
+                [
+                    0
+                ]
+                *
+                padding_length
             )
 
         return (
             token_ids,
-            attention_mask,
+            attention_mask
         )
 
-    def __getitem__(self, index):
+    def __getitem__(
+        self,
+        index
+    ):
 
-        record = self.records[index]
+        record = self.records[
+            index
+        ]
 
-        input_ids, attention_mask = (
-            self.encode_patch(
-                record.get(
-                    "patch",
-                    ""
-                )
-            )
+        patch = record.get(
+            "patch",
+            ""
+        )
+
+        label = record[
+            "label"
+        ]
+
+        (
+            input_ids,
+            attention_mask
+        ) = self.encode_patch(
+            patch
         )
 
         return {
             "input_ids": torch.tensor(
                 input_ids,
-                dtype=torch.long,
+                dtype=torch.long
             ),
 
             "attention_mask": torch.tensor(
                 attention_mask,
-                dtype=torch.long,
+                dtype=torch.long
             ),
 
             "label": torch.tensor(
-                record["label"],
-                dtype=torch.long,
+                label,
+                dtype=torch.long
             ),
         }
+
+
+def create_dataloader(
+    dataset_path,
+    tokenizer,
+    batch_size,
+    shuffle=False
+):
+
+    records = load_json(
+        dataset_path
+    )
+
+    dataset = BugPatchDataset(
+        records,
+        tokenizer,
+        max_length=MAX_LENGTH
+    )
+
+    dataloader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=shuffle
+    )
+
+    return (
+        dataset,
+        dataloader
+    )
 
 
 if __name__ == "__main__":
 
     print(
-        "BugPatchDataset module loaded successfully."
+        "\nLoading tokenizer..."
+    )
+
+    tokenizer = Tokenizer.from_file(
+        TOKENIZER_PATH
+    )
+
+    print(
+        f"Vocabulary size: "
+        f"{tokenizer.get_vocab_size()}"
+    )
+
+    print(
+        "\nCreating training DataLoader..."
+    )
+
+    train_dataset, train_loader = (
+        create_dataloader(
+            TRAIN_PATH,
+            tokenizer,
+            BATCH_SIZE,
+            shuffle=True
+        )
+    )
+
+    print(
+        f"Training records: "
+        f"{len(train_dataset)}"
+    )
+
+    print(
+        f"Batches: "
+        f"{len(train_loader)}"
+    )
+
+    batch = next(
+        iter(
+            train_loader
+        )
+    )
+
+    print(
+        "\nBatch Test"
+    )
+
+    print(
+        "-------------------------"
+    )
+
+    print(
+        "input_ids shape:"
+    )
+
+    print(
+        batch[
+            "input_ids"
+        ].shape
+    )
+
+    print(
+        "attention_mask shape:"
+    )
+
+    print(
+        batch[
+            "attention_mask"
+        ].shape
+    )
+
+    print(
+        "label shape:"
+    )
+
+    print(
+        batch[
+            "label"
+        ].shape
+    )
+
+    print(
+        "\nFirst labels:"
+    )
+
+    print(
+        batch[
+            "label"
+        ]
+    )
+
+    print(
+        "\nFirst sequence IDs:"
+    )
+
+    print(
+        batch[
+            "input_ids"
+        ][0][:50]
+    )
+
+    print(
+        "\nFirst attention mask:"
+    )
+
+    print(
+        batch[
+            "attention_mask"
+        ][0][:50]
     )

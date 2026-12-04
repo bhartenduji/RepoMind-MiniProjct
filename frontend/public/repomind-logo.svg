@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <!-- Facet Gradients -->
+    <linearGradient id="facet-top" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="facet-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+    <linearGradient id="facet-right" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc" />
+      <stop offset="60%" stop-color="#7c3aed" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <!-- Core Glow -->
+    <linearGradient id="core-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="50%" stop-color="#e879f9" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <!-- Filter Glow -->
+    <filter id="neon-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background Aura -->
+  <circle cx="60" cy="60" r="48" fill="#030712" />
+
+  <!-- 3D Isometric Crystal Prism Facets -->
+  <!-- Top Facet (Mind Crown) -->
+  <path d="M60 14 L98 36 L60 58 L22 36 Z" fill="url(#facet-top)" stroke="#38bdf8" stroke-width="1.5" stroke-linejoin="round" opacity="0.95" />
+
+  <!-- Left Facet (Git Tree Repository Cortex) -->
+  <path d="M22 36 L60 58 L60 104 L22 82 Z" fill="url(#facet-left)" stroke="#0284c7" stroke-width="1.5" stroke-linejoin="round" opacity="0.92" />
+
+  <!-- Right Facet (Neural Knowledge Graph Cortex) -->
+  <path d="M60 58 L98 36 L98 82 L60 104 Z" fill="url(#facet-right)" stroke="#a855f7" stroke-width="1.5" stroke-linejoin="round" opacity="0.92" />
+
+  <!-- Git Branch Nodes on Left Facet -->
+  <path d="M34 50 L42 66 L52 74" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="34" cy="50" r="3" fill="#38bdf8" filter="url(#neon-glow)" />
+  <circle cx="42" cy="66" r="3" fill="#38bdf8" />
+  <circle cx="52" cy="74" r="3.2" fill="#7dd3fc" filter="url(#neon-glow)" />
+
+  <!-- Neural Synapse Nodes on Right Facet -->
+  <path d="M86 50 L78 66 L68 74" stroke="#c084fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="86" cy="50" r="3" fill="#c084fc" filter="url(#neon-glow)" />
+  <circle cx="78" cy="66" r="3" fill="#c084fc" />
+  <circle cx="68" cy="74" r="3.2" fill="#e879f9" filter="url(#neon-glow)" />
+
+  <!-- Central Quantum Singularity Nexus (Meeting of Git & Mind) -->
+  <polygon points="60,44 72,58 60,72 48,58" fill="url(#core-glow)" filter="url(#neon-glow)" />
+  <polygon points="60,50 67,58 60,66 53,58" fill="#ffffff" />
+
+  <!-- Isometric Center Line Accent -->
+  <line x1="60" y1="72" x2="60" y2="104" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
+</svg>

@@ -1,0 +1,46 @@
+.rm-spatial-modes, .rm-spatial-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: .65rem;
+}
+.rm-spatial-modes button, .rm-spatial-tools :is(button,select) {
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  padding: .45rem .8rem;
+  background: var(--solid);
+  color: var(--ink);
+  font: 600 .8rem/1.4 Inter,sans-serif;
+}
+.rm-spatial button[aria-pressed=true]:not(.rm-spatial-pin) {
+  background: #26201c;
+  color: #faf8f4;
+  border-color: #26201c;
+  box-shadow: 0 4px 12px rgba(24, 19, 15, 0.22);
+}
+.rm-spatial button:disabled {opacity:.55;cursor:default}
+.rm-spatial-tools select {max-width:min(100%,24rem)}
+.rm-spatial-tools output, .rm-spatial-detail {color:var(--muted);font-size:.85rem}
+.rm-spatial-stage {
+  position:relative;
+  isolation:isolate;
+  height:clamp(330px,54vh,690px);
+  overflow:hidden;
+  border-radius:1.15rem;
+  border:1px solid var(--line);
+  background:radial-gradient(ellipse at 50% 45%,rgba(61,111,158,.10),transparent 60%),radial-gradient(ellipse at 50% 55%,#f5f2eb,#e8e3d8 78%);
+  perspective:1400px;
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+}
+.rm-spatial-stage:active {cursor:grabbing}
+.rm-spatial-plane {position:absolute;left:50%;top:50%;transform-style:preserve-3d}
+.rm-spatial-plane::before {content:"";position:absolute;inset:0;border:1px solid #d0c9ba;background:#faf8f4;transform:translateZ(-12px);box-shadow:0 12px 32px rgba(42,35,28,.16)}
+.rm-spatial-plane img {display:block;width:100%;height:100%;background:#f7f5f0;border:1px solid #d5cebf;pointer-events:none}
+.rm-spatial-face {position:absolute;pointer-events:none;background-color:#f7f5f0;background-repeat:no-repeat;transform:translateZ(10px);box-shadow:0 1px 0 #d5cebf,0 3px 0 #c5bdb0}
+.rm-spatial-pin {position:absolute;width:9px;height:9px;border:1px solid #ffffff;border-radius:50%;background:#2ea37c;transform:translate(-50%,-100%) translateZ(14px)}
+.rm-spatial-pin::before {content:"";position:absolute;inset:-4px}
+.rm-spatial-pin:is(:hover,[aria-pressed=true]) {background:#231f1c;box-shadow:0 0 0 4px rgba(46,163,124,.35);transform:translate(-50%,-100%) translateZ(14px)}
+.rm-spatial-detail {padding:.75rem .25rem 0;overflow-wrap:anywhere}

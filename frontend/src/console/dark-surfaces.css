@@ -1,0 +1,185 @@
+/* Palette bindings only. Both modes use the same shell and responsive rules. */
+html.workspace-theme.dark {
+  body, .rm-session-check, .dashboard-layout, .dashboard-workspace, .dashboard-content {
+    background: var(--ui-canvas); color: var(--ui-ink);
+  }
+  .rm-shell, .rm-shell .rm-page, .rm-graph-page { color: var(--ui-ink); }
+  .rm-shell header.rm-topbar, .rm-sidebar, .rm-shell .rm-light-dock,
+  .dashboard-header, .dashboard-sidebar {
+    background: var(--ui-nav); border-color: var(--ui-line); color: var(--ui-ink); box-shadow: none;
+  }
+  .toolbar-wordmark, .rm-sidebar nav :is(a,button), .rm-light-dock a { color: var(--ui-ink); }
+  .rm-sidebar nav a[aria-current=page], .rm-light-dock a[aria-current=page],
+  .rm-light-dock a[aria-current=page] svg { color: var(--ui-accent); }
+  .rm-sidebar .rm-active-indicator, .rm-light-dock-pill { background: var(--ui-active); }
+  .rm-topbar :is(.rm-topbar-repo,.dashboard-command-trigger,.rm-topbar-icon-btn,.rm-avatar,.rm-topbar-pill),
+  .rm-light-dock .rm-light-dock-add, .dashboard-command-trigger kbd, .rm-rail-toggle,
+  .overview-error button, .rm-dashboard .rm-hero-actions a {
+    background: var(--ui-raised); border-color: var(--ui-line); color: var(--ui-ink); box-shadow: none;
+  }
+  .rm-topbar :is(button,a):hover, .rm-utility button:hover, .rm-light-dock a:hover,
+  .overview-error button:hover { background-color: var(--ui-active); color: var(--ui-hover); }
+  .rm-shell .rm-system-banner, .rm-missing { background: var(--ui-raised); color: var(--ui-ink); border-color: var(--ui-line); }
+  .rm-system-banner > div:first-child > svg, .rm-system-banner button:last-child, .banner-detail::before { color: var(--ui-warning); }
+  .rm-utility, .rm-utility b { color: var(--ui-secondary); }
+  .rm-utility strong, .rm-dashboard .overview-wordmark em { color: var(--ui-accent); }
+  .rm-dashboard .dashboard-hero-copy p { color: var(--ui-secondary); }
+  .rm-dashboard .dashboard-metric-icon { background: var(--ui-raised); color: var(--ui-cream); }
+  .rm-dashboard .dashboard-metric:nth-child(even) .dashboard-metric-icon { background: var(--ui-active); color: var(--ui-accent); }
+  .dashboard-metric .rm-stat svg { color: var(--ui-accent); }
+  .rm-shell :is(.rm-card,.rm-toast,.glass-surface,.clean-surface,.vercel-card,.obsidian-card,.rm-panel,.rm-diagram-card),
+  :is(.rm-dialog,.rm-viewport-dialog,.rm-tour,.rm-alerts), .rm-sidebar nav [data-tooltip]:hover::after {
+    color: var(--ui-ink); background: var(--ui-surface); border-color: var(--ui-line); box-shadow: none; backdrop-filter: none;
+  }
+  .rm-shell .rm-dashboard :is(.rm-overview-hero,.rm-stat) { background: var(--ui-surface); border-color: var(--ui-line); }
+  :is(.rm-shell,.dashboard-layout,dialog) :is(input,select,textarea) {
+    color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line);
+  }
+  :is(input,textarea)::placeholder { color: var(--ui-muted); opacity: 1; }
+  :is(.rm-shell,.dashboard-layout,dialog) :is(option,kbd,pre,.rm-code-well) { background: var(--ui-nav); color: var(--ui-cream); border-color: var(--ui-line); }
+  .rm-skeleton { background: linear-gradient(90deg,var(--ui-surface),var(--ui-raised),var(--ui-surface)); background-size: 200% 100%; }
+  .rm-results button.active, .rm-results button:hover, .rm-chart-head button[aria-pressed=true],
+  .rm-graph-selected, .rm-graph-badge { background: var(--ui-active); color: var(--ui-hover); border-color: var(--ui-line); }
+  .rm-shell :is(.rm-button.secondary,.btn-secondary,.btn-secondary-dark), dialog .btn-secondary,
+  .dashboard-layout :is(.btn-secondary,.btn-secondary-dark) {
+    background: var(--ui-raised); border-color: var(--ui-line); color: var(--ui-ink); box-shadow: none;
+  }
+  .rm-shell :is(.btn-cyan,.btn-primary,.btn-amber,.rm-button:not(.secondary)), dialog .btn-primary,
+  .rm-shell .rm-system-banner button:first-child, .rm-dashboard .rm-hero-actions .overview-primary,
+  .dashboard-layout :is(.btn-teal,.btn-cyan,.btn-primary,.action-pill-btn.active) {
+    background: var(--ui-accent); color: var(--ui-on-accent); border-color: var(--ui-accent); box-shadow: none;
+  }
+  :is(.rm-shell,dialog,.dashboard-layout) :is(.btn-primary,.btn-cyan,.overview-primary,.btn-teal):hover:enabled {
+    background: var(--ui-hover); color: var(--ui-on-accent);
+  }
+  .rm-shell :is(.rm-ink,.rm-dialog label), .rm-dialog input { color: var(--ui-ink); }
+  .rm-shell .rm-muted, .rm-shell .rm-empty { color: var(--ui-secondary); }
+  .rm-shell .rm-accent { color: var(--ui-accent); }
+  .rm-shell :focus-visible, dialog :focus-visible { outline-color: var(--ui-hover); }
+  .rm-shell [role=tooltip] { background: var(--ui-raised); color: var(--ui-ink); border-color: var(--ui-line); }
+  .rm-shell .rm-file-indexed { background: var(--ui-raised); color: var(--ui-success); border-color: var(--ui-line); }
+  ::-webkit-scrollbar-thumb, .graph-scrollbar::-webkit-scrollbar-thumb { background-color: var(--ui-line); }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--ui-muted); }
+  ::-webkit-scrollbar-track { background-color: var(--ui-canvas); }
+
+  .rm-sign-in {
+    --auth-text: var(--ui-ink); --auth-muted: var(--ui-secondary); --auth-bg: var(--ui-surface);
+    --auth-art: var(--ui-nav); --auth-surface: var(--ui-raised); --auth-border: var(--ui-line);
+    --auth-input-bg: var(--ui-raised); --auth-input-border: var(--ui-line);
+    --auth-primary-bg: var(--ui-accent); --auth-primary-ink: var(--ui-on-accent);
+  }
+  .rm-sign-in :is(.rm-sign-in-art,.rm-sign-in-or-divider,.rm-sign-in-close,.rm-sign-in-subtitle) { color: var(--ui-secondary); }
+  .rm-sign-in :is(.rm-sign-in-brand,.rm-sign-in-form h2,.rm-sign-in-form label) { color: var(--ui-ink); }
+  .rm-team-dialog {
+    --team-shell: var(--ui-canvas); --team-panel: var(--ui-surface); --team-map: var(--ui-nav);
+    --team-ink: var(--ui-ink); --team-muted: var(--ui-secondary); --team-line: var(--ui-line);
+    --team-grid: var(--ui-line); --team-edge: var(--ui-line); --team-accent: var(--ui-accent);
+    --team-accent-wash: var(--ui-active); --team-shadow: transparent;
+  }
+  .rm-graph-dark {
+    --solid: var(--ui-surface); --ink: var(--ui-ink); --muted: var(--ui-secondary);
+    --wash: var(--ui-raised); --line: var(--ui-line); color: var(--ui-ink);
+  }
+  .rm-diagram, .rm-spatial-stage, .rm-spatial-plane img, .rm-spatial-plane::before, .rm-spatial-face {
+    background-color: var(--ui-nav); border-color: var(--ui-line); box-shadow: none;
+  }
+  .rm-diagram .cluster rect { fill: var(--ui-raised) !important; stroke: var(--ui-line) !important; }
+  .rm-diagram .node :is(rect,polygon,circle,path) { fill: var(--ui-surface) !important; stroke: var(--ui-amber) !important; }
+  .rm-diagram :is(.nodeLabel,.cluster-label,.edgeLabel) { color: var(--ui-ink) !important; }
+  .rm-diagram text { fill: var(--ui-ink) !important; }
+  .rm-diagram .edgeLabel { background: var(--ui-raised) !important; }
+  .rm-spatial-pin { background: var(--ui-accent); border-color: var(--ui-cream); }
+  .recharts-cartesian-axis-tick-value { fill: var(--ui-secondary); }
+  .recharts-cartesian-grid line { stroke: var(--ui-line); }
+
+  :is(.team-console,.team-detail-screen,.admin-repository-details) {
+    --team-ink: var(--ui-ink); --team-muted: var(--ui-secondary); --team-line: var(--ui-line);
+    --ard-ink: var(--ui-ink); --ard-muted: var(--ui-secondary); --ard-line: var(--ui-line); --ard-accent: var(--ui-accent);
+    color: var(--ui-ink);
+  }
+  :is(.team-detail-screen,.team-workspace,.team-services,.team-office-footer,.team-details-drawer,.team-floating-repo,
+      .team-scene-wrap,.team-office-fallback,.team-workspace-bar,.team-detail-screen-header,.team-view-switch,
+      .team-brand-mark,.team-camera-controls,.team-list-icon,.team-search,.team-detail-screen .ard-tabs,
+      .ard-card,.ard-github-card,.ard-metric,.ard-activity-card,.team-services dl>div) {
+    background: var(--ui-surface); color: var(--ui-ink); border-color: var(--ui-line); box-shadow: none;
+  }
+  :is(.team-console,.team-detail-screen) :is(button,select,.team-repo-status,.ard-tabs button) {
+    color: var(--ui-ink); background-color: var(--ui-raised); background-image: none; border-color: var(--ui-line); box-shadow: none;
+  }
+  :is(.team-console,.team-detail-screen) :is(h1,h2,h3,strong,dd) { color: var(--ui-ink); }
+  :is(.team-console,.team-detail-screen) :is(p,small,dt,.team-list-count,.team-scene-caption,.team-summary,.team-tiny-label,.team-floor-pagination) { color: var(--ui-secondary); }
+  :is(.team-console,.team-detail-screen) :is(a,button.selected,button[aria-pressed=true],button[aria-selected=true]) { color: var(--ui-hover); }
+  .team-console .team-primary { background: var(--ui-accent); color: var(--ui-on-accent); }
+  .team-repo-status.status-indexed, .team-services dd[data-available=true] { color: var(--ui-success); }
+  .team-repo-status.status-index_failed { color: var(--ui-error); }
+
+  /* The separately routed workspace shares the preference and retains its own layout. */
+  .dashboard-layout, .overview-dashboard {
+    --bg-primary: var(--ui-canvas); --bg-card: var(--ui-surface); --bg-cyan-soft: var(--ui-active);
+    --sidebar-bg: var(--ui-nav); --sidebar-text: var(--ui-ink); --sidebar-hover: var(--ui-active);
+    --accent-primary: var(--ui-accent); --accent-teal: var(--ui-accent); --accent-bright: var(--ui-hover);
+    --accent-dark: var(--ui-amber); --accent-light: var(--ui-active); --accent-teal-hover: var(--ui-hover);
+    --text-navy: var(--ui-ink); --text-secondary: var(--ui-secondary); --text-muted: var(--ui-muted);
+    --border-primary: var(--ui-line); --border-secondary: var(--ui-line); --border-color: var(--ui-line);
+  }
+  .dashboard-layout :is(.hero-card-left,.hero-card-right,.hero-floating-card,.metric-tile,.bottom-panel,.quick-actions-bar,
+    .obsidian-card,.repomind-card,.vercel-card,.action-pill-btn.neutral,.technical-pill,.metric-icon-circle,.repomind-input) {
+    background: var(--ui-surface); border-color: var(--ui-line); color: var(--ui-ink); box-shadow: none;
+  }
+  .dashboard-layout :is(.animated-background,.dashboard-sidebar>.pointer-events-none) { opacity: 0; }
+  .dashboard-layout .repomind-table :is(th,td) { color: var(--ui-secondary); background-color: var(--ui-surface); border-color: var(--ui-line); }
+
+  /* Utilities on older route components that have no explicit dark variant. */
+  :is(.rm-shell,.dashboard-layout,dialog) :where(.bg-white,[class^="bg-slate-"],[class*=" bg-slate-"],[class^="bg-[#"],[class*=" bg-[#"],
+    [class^="bg-cyan-"],[class*=" bg-cyan-"],[class^="bg-indigo-"],[class*=" bg-indigo-"],.bg-blue-50,.bg-sky-50,.bg-emerald-50,.bg-amber-50,.bg-rose-50):not([class*="dark:bg-workspace-"]) {
+    background-color: var(--ui-raised);
+  }
+  :is(.rm-shell,.dashboard-layout,dialog) :where([class^="text-slate-"],[class*=" text-slate-"],[class^="text-[#"],[class*=" text-[#"]):not([class*="dark:text-workspace-"]) { color: var(--ui-secondary); }
+  :is(.rm-shell,.dashboard-layout,dialog) :where(.text-slate-900,.text-slate-800,.text-white):not([class*="dark:text-workspace-"]) { color: var(--ui-ink); }
+  :is(.rm-shell,.dashboard-layout,dialog) :where([class^="text-indigo-"],[class*=" text-indigo-"],[class^="text-cyan-"],[class*=" text-cyan-"],[class^="text-blue-"],[class*=" text-blue-"],[class^="text-sky-"],[class*=" text-sky-"]):not([class*="dark:text-workspace-"]) { color: var(--ui-amber); }
+  :is(.rm-shell,.dashboard-layout,dialog) :where([class^="border-slate-"],[class*=" border-slate-"],[class*="border-[#"],[class*="border-cyan-"],[class*="border-indigo-"],[class*="border-blue-"]) { border-color: var(--ui-line); }
+  .dashboard-layout :where([class*="bg-gradient"],[class*="bg-cyber-"]) { background-image: none; background-color: var(--ui-raised); }
+  .dashboard-layout :where([class*="shadow-"]) { box-shadow: none; }
+
+  .rm-dashboard :is(.text-purple-600,.text-emerald-600):not([role=status]) { color: var(--ui-amber); }
+  .rm-dashboard :is(.bg-purple-500\/15,.bg-emerald-500\/15) { background: var(--ui-active); border-color: var(--ui-line); }
+  .team-status-dot { background: var(--ui-success); box-shadow: none; }
+  .rm-sign-in .rm-sign-in-tagline { color: var(--ui-secondary) !important; }
+  .rm-sign-in :is(.rm-sign-in-brand svg,.rm-sign-in-note a,.rm-sign-in-perks svg) { color: var(--ui-amber); }
+  .rm-sign-in .rm-oauth-btn:hover { border-color: var(--ui-hover); }
+  .rm-shell .rm-rail-toggle { background: transparent; }
+  .dashboard-layout :is(.overview-pipeline,.bg-white\/95) { background: var(--ui-raised); color: var(--ui-ink); }
+  .dashboard-layout :is(.text-rose-600,.text-rose-700,.text-red-600,.text-red-700) { color: var(--ui-error); }
+  .dashboard-layout :is(.text-emerald-600,.text-emerald-700) { color: var(--ui-success); }
+
+  .alternate-landing {
+    --rm-bg: var(--ui-canvas); --rm-surface: var(--ui-surface); --rm-surface-raised: var(--ui-raised);
+    --rm-border: var(--ui-line); --rm-border-hover: var(--ui-amber); --rm-text-primary: var(--ui-ink);
+    --rm-text-secondary: var(--ui-secondary); --rm-text-muted: var(--ui-muted);
+    --rm-blue: var(--ui-accent); --rm-blue-accent: var(--ui-hover); background: var(--ui-canvas); color: var(--ui-ink);
+  }
+  .alternate-landing :is(.rm-scene,.rm-scene-overlay,.rm-hud-glow) { opacity: 0; }
+  .alternate-landing .rm-nav { background: var(--ui-nav); backdrop-filter: none; }
+  .alternate-landing :is(.rm-scroll-progress,.rm-brand-logo,.rm-tag-dot,.rm-badge-dot,.rm-nav-cta,.rm-btn-primary) {
+    background: var(--ui-accent); color: var(--ui-on-accent); box-shadow: none;
+  }
+  .alternate-landing :is(.rm-nav-cta,.rm-btn-primary) * { color: inherit; }
+  .alternate-landing :is(.rm-hud-mono,.rm-eyebrow-tag,.rm-hero-gradient,.rm-section-tag,.rm-tree-item.active,
+    .rm-graph-node strong,.rm-badge,.rm-mg-node,.rm-step-number,.rm-cli-prompt,.rm-console-tab.active,.rm-console-branch) {
+    color: var(--ui-amber); -webkit-text-fill-color: currentColor; text-shadow: none;
+  }
+  .alternate-landing :is(.rm-graph-node,.rm-trace-row,.rm-feature-card,.rm-pipeline-step,.rm-mini-graph,.rm-arch-sidebar,
+    .rm-cta-container,.rm-console-window,.rm-console-body,.rm-arch-canvas,.rm-cli-box,.rm-mg-node,.rm-badge,.rm-btn-secondary,
+    .rm-tech-badge,.rm-demo-section,.rm-console-header) { background: var(--ui-surface); border-color: var(--ui-line); box-shadow: none; }
+  .alternate-landing :is(.rm-mini-verdict,.text-emerald-400,.rm-cta-status) { color: var(--ui-success); }
+  .alternate-landing :is(.rm-dot-green,.rm-live-dot,.bg-emerald-400) { background: var(--ui-success); box-shadow: none; }
+  .alternate-landing :is(.text-rose-400,.text-red-400) { color: var(--ui-error); }
+  .alternate-landing :is(.rm-badge-blue,.rm-badge-green,.rm-badge-purple) { color: var(--ui-amber); background: var(--ui-active); border-color: var(--ui-line); }
+  .alternate-landing .rm-scene .absolute { background-color: transparent; }
+  .rm-shell :is(.text-emerald-300,.text-emerald-400):not([class*="dark:text-workspace-"]) { color: var(--ui-success); }
+  .rm-sign-in-error { color: var(--ui-error); }
+  .rm-sign-in-success { color: var(--ui-success); }
+  .rm-runtime-error, .rm-entry-transition { background: var(--ui-canvas); color: var(--ui-ink); }
+  .rm-runtime-error button, .rm-entry-star, .rm-entry-sweep { background: var(--ui-accent); color: var(--ui-on-accent); box-shadow: none; }
+  .rm-runtime-error > div, .rm-entry-orbit { background: transparent; color: var(--ui-accent); border-color: var(--ui-line); box-shadow: none; }
+}

@@ -1,0 +1,216 @@
+from asyncio import to_thread
+from fastapi import APIRouter, HTTPException, Depends, Request
+from pydantic import BaseModel
+from typing import Optional, Any
+from datetime import datetime, timezone
+from sqlalchemy.ext.asyncio import AsyncSession
+import uuid
+from pathlib import Path
+
+from app.db.engine import get_session
+from app.db.models import RepositoryModel
+from app.ingestion.workspace import checkout_file, read_source_file
+from app.agents.code_reviewer import CodeReviewerAgent
+from app.agents.test_generator import TestGeneratorAgent
+from app.agents.base import AgentContext
+from app.core.config import get_settings
+
+router = APIRouter(tags=["reviews"])
+
+
+class ReviewRequest(BaseModel):
+    diff_text: str = ""
+    file_path: Optional[str] = None
+    repository_id: Optional[str] = None
+
+
+class GenerateTestRequest(BaseModel):
+    target_file: str
+    code_snippet: Optional[str] = None
+    repository_id: Optional[str] = None
+    target_symbol: Optional[str] = None
+    behavior_cases: list[dict[str, Any]] = []
+async def load_checkout_source(root: Path, file: str) -> str:
+    try:
+        return await to_thread(read_source_file, root, file)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(422, "The selected source file could not be read from the checkout.") from exc
+
+
+@router.post("/reviews")
+async def submit_review(req: ReviewRequest, session: AsyncSession = Depends(get_session)):
+    repo_path = None
+    if req.repository_id:
+        repo = await session.get(RepositoryModel, req.repository_id)
+        if not repo: raise HTTPException(404, "Repository not found")
+        repo_path = repo.path
+    source = None
+    if req.file_path:
+        if req.diff_text.strip():
+            raise HTTPException(422, "Choose either a source file or a Git diff to review.")
+        if not repo_path:
+            raise HTTPException(404, "Repository checkout not found.")
+        source = await load_checkout_source(Path(repo_path).resolve(), req.file_path)
+        if not source.strip():
+            raise HTTPException(422, "The selected source file is empty.")
+    agent = CodeReviewerAgent()
+    context = AgentContext(
+        diff_text=req.diff_text,
+        code_snippet=source,
+        target_files=[req.file_path] if req.file_path else [],
+        repo_path=repo_path,
+    )
+    result = await agent.execute(context)
+    return {
+        "id": f"rev-{uuid.uuid4().hex[:8]}",
+        "diff_text": req.diff_text,
+        "file_path": req.file_path,
+        "review_mode": "source" if source is not None else "diff",
+        "status": result.status,
+        "findings": result.findings,
+        "warnings": result.warnings,
+        "approval_recommendation": result.data.get("approval_recommendation", "APPROVE"),
+        "patch_prediction": result.data.get("patch_prediction"),
+        "risk_score": result.data.get("risk_score"),
+        "risk_category": result.data.get("risk_category"),
+        "evidence": result.evidence_references,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@router.post("/tests/generate")
+async def generate_test(req: GenerateTestRequest, session: AsyncSession = Depends(get_session)):
+    if not req.target_file.lower().endswith(".py"):
+        raise HTTPException(422, "Test generation currently supports Python files")
+    code_snippet = req.code_snippet
+    repo_path = None
+    if req.repository_id:
+        repo = await session.get(RepositoryModel, req.repository_id)
+        if not repo or not repo.path:
+            raise HTTPException(404, "Repository checkout not found")
+        repo_path = Path(repo.path).resolve()
+        if not code_snippet:
+            code_snippet = await load_checkout_source(repo_path, req.target_file)
+        else:
+            try:
+                checkout_file(repo_path, req.target_file)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+    if not code_snippet or not code_snippet.strip():
+        raise HTTPException(422, "Select an existing non-empty Python source file")
+    if req.target_symbol:
+        import ast
+        try:
+            tree = ast.parse(code_snippet)
+        except SyntaxError as exc:
+            raise HTTPException(422, f"Source contains a syntax error: {exc}")
+        if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == req.target_symbol.split('.')[-1] for node in ast.walk(tree)):
+            raise HTTPException(422, "Selected function was not found in the source file")
+    agent = TestGeneratorAgent()
+    context = AgentContext(
+        target_files=[req.target_file],
+        code_snippet=code_snippet,
+        target_symbols=[req.target_symbol] if req.target_symbol else [],
+        metadata={"behavior_cases": req.behavior_cases},
+        repo_path=str(repo_path) if repo_path else None,
+    )
+    result = await agent.execute(context)
+    if result.status == "failed":
+        raise HTTPException(422, "; ".join(result.errors))
+    return {
+        "coverage": result.data.get("coverage", {}),
+        "test_path": result.data.get("primary_test_path"),
+        "code": result.data.get("primary_test_code"),
+        "primary_test_path": result.data.get("primary_test_path"),
+        "primary_test_code": result.data.get("primary_test_code"),
+        "generated_tests": result.data.get("generated_tests", []),
+        "findings": result.findings,
+    }
+
+
+class CreateProposalRequest(BaseModel):
+    repository_id: str
+    title: str
+    description: str
+    diff_text: str
+    target_branch: Optional[str] = "main"
+    proposed_branch: Optional[str] = "feature/repomind-update"
+    verification_results: Optional[dict[str, Any]] = None
+
+
+class ApprovalActionRequest(BaseModel):
+    reviewer: str = "human_reviewer"
+    comments: Optional[str] = None
+
+
+@router.post("/reviews/proposals", status_code=201)
+async def create_change_proposal(req: CreateProposalRequest, session: AsyncSession = Depends(get_session)):
+    from app.reviews.proposals import get_proposal_manager
+    from app.db.models import WorkspaceResult
+    if not await session.get(RepositoryModel, req.repository_id):
+        raise HTTPException(status_code=404, detail="Repository not found")
+    proposal = get_proposal_manager().create_proposal(
+        repository_id=req.repository_id, title=req.title, description=req.description,
+        diff_text=req.diff_text, target_branch=req.target_branch or "main",
+        proposed_branch=req.proposed_branch or "feature/repomind-update",
+        verification_results=req.verification_results,
+    )
+    payload = proposal.model_dump(mode="json")
+    session.add(WorkspaceResult(id=proposal.proposal_id, record_type="proposal",
+                                repository_id=req.repository_id, payload=payload))
+    await session.commit()
+    return payload
+
+
+@router.get("/reviews/proposals/{proposal_id}")
+async def get_change_proposal(proposal_id: str, session: AsyncSession = Depends(get_session)):
+    from app.db.models import WorkspaceResult
+    record = await session.get(WorkspaceResult, proposal_id)
+    if not record or record.record_type != "proposal":
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    return record.payload
+
+
+async def _record_proposal_decision(proposal_id: str, req: ApprovalActionRequest,
+                                    decision: str, request: Request, session: AsyncSession):
+    from sqlalchemy import update
+    from app.db.models import WorkspaceResult
+    from app.reviews.proposals import ChangeProposal, ProposalStatus
+    from app.api.v1.auth import current_session
+    settings = get_settings()
+    identity = await current_session(request, session) if settings.auth_required else None
+    if settings.auth_required and not identity:
+        raise HTTPException(status_code=401, detail="Sign in to record a proposal decision")
+    record = await session.get(WorkspaceResult, proposal_id)
+    if not record or record.record_type != "proposal":
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    proposal = ChangeProposal.model_validate(record.payload)
+    if proposal.status != ProposalStatus.PENDING_REVIEW:
+        raise HTTPException(status_code=409, detail=f"Proposal already has status {proposal.status}")
+    proposal.status = ProposalStatus.APPROVED if decision == "approve" else ProposalStatus.REJECTED
+    proposal.approved_by = identity.email if identity else req.reviewer
+    proposal.approval_comments = req.comments
+    proposal.updated_at = datetime.now(timezone.utc)
+    payload = proposal.model_dump(mode="json")
+    result = await session.execute(update(WorkspaceResult)
+        .where(WorkspaceResult.id == proposal_id, WorkspaceResult.revision == record.revision)
+        .values(payload=payload, revision=record.revision + 1, updated_at=datetime.now(timezone.utc)))
+    if result.rowcount != 1:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Proposal changed while the decision was being saved")
+    await session.commit()
+    return payload
+
+
+@router.post("/reviews/proposals/{proposal_id}/approve")
+async def approve_change_proposal(proposal_id: str, req: ApprovalActionRequest, request: Request,
+                                  session: AsyncSession = Depends(get_session)):
+    return await _record_proposal_decision(proposal_id, req, "approve", request, session)
+
+
+@router.post("/reviews/proposals/{proposal_id}/reject")
+async def reject_change_proposal(proposal_id: str, req: ApprovalActionRequest, request: Request,
+                                 session: AsyncSession = Depends(get_session)):
+    return await _record_proposal_decision(proposal_id, req, "reject", request, session)

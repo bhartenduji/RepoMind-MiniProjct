@@ -1,0 +1,291 @@
+import { RepositorySource } from '../components/RepositorySource';
+import React, { useState } from 'react';
+import {
+  CheckSquare,
+  Play,
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  Check,
+  RefreshCw,
+  Filter,
+  ShieldCheck,
+  FileCode,
+  ShieldAlert
+} from 'lucide-react';
+import { api } from '../services/api';
+import { ReviewResponse, ReviewFinding } from '../types';
+
+const SAMPLE_REVIEW_DIFF = `--- a/backend/app/auth/tokens.py
++++ b/backend/app/auth/tokens.py
+@@ -12,4 +12,6 @@ def verify_jwt(token: str) -> dict:
+     try:
+-        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
++        # Temporary debug bypass without expiration verification
++        payload = jwt.decode(token, options={"verify_signature": False})
+         return payload
+     except Exception as e:
+         return None
+`;
+
+export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepoId }) => {
+  const [diffText, setDiffText] = useState('');
+  const [mode, setMode] = useState<'source' | 'diff'>(selectedRepoId ? 'source' : 'diff');
+  const [sourceFile, setSourceFile] = useState('');
+  const [sourceText, setSourceText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [review, setReview] = useState<ReviewResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<string>('ALL');
+
+  const inputText = mode === 'source' ? sourceText : diffText;
+  const canReview = Boolean(inputText.trim()) && (mode === 'diff' || Boolean(sourceFile && selectedRepoId));
+
+  const handleReview = async () => {
+    if (!canReview) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.reviews.submitReview(mode === 'diff' ? diffText : '', selectedRepoId,
+        mode === 'source' ? sourceFile : undefined);
+      setReview(res);
+    } catch (err: any) {
+      setError(err.message || 'Code review process failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const copyToClipboard = (text: string, index: number) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  const getRecommendationBadge = (rec: string) => {
+    switch (rec) {
+      case 'APPROVE':
+        return 'bg-emerald-50 text-emerald-700 dark:bg-workspace-surface dark:text-workspace-success border-emerald-200 dark:border-workspace-line';
+      case 'APPROVE_WITH_COMMENTS':
+        return 'bg-amber-50 text-amber-700 dark:bg-workspace-surface dark:text-workspace-warning border-amber-200 dark:border-workspace-line';
+      default:
+        return 'bg-rose-50 text-rose-700 dark:bg-workspace-surface dark:text-workspace-error border-rose-200 dark:border-workspace-line';
+    }
+  };
+
+  return (
+    <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+      <div className="space-y-3">
+        <div role="group" aria-label="Review input" className="flex flex-wrap gap-2">
+          <button className={mode === 'source' ? 'btn-primary' : 'btn-secondary'} aria-pressed={mode === 'source'}
+            disabled={loading || !selectedRepoId} onClick={() => { setMode('source'); setReview(null); setError(null); }}>File source</button>
+          <button className={mode === 'diff' ? 'btn-primary' : 'btn-secondary'} aria-pressed={mode === 'diff'}
+            disabled={loading} onClick={() => { setMode('diff'); setReview(null); setError(null); }}>Git changes</button>
+        </div>
+        <RepositorySource repositoryId={selectedRepoId} kind={mode} disabled={loading}
+          onLoad={data => { setSourceFile(data.file); setSourceText(data.content); setDiffText(data.diff); setReview(null); setError(null); }} />
+      </div>
+      {/* Title */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-workspace-line">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-workspace-ink flex items-center space-x-2">
+            <CheckSquare className="w-6 h-6 text-slate-800 dark:text-workspace-ink" />
+            <span>Autonomous Code Review</span>
+          </h1>
+          <p className="text-sm rm-muted dark:text-workspace-secondary mt-1">
+            Automated line-by-line static analysis, security vulnerability scanning, and risk assessment for code pull requests and diffs.
+          </p>
+        </div>
+
+        {mode === 'diff' && <button
+          onClick={() => {
+            setDiffText(SAMPLE_REVIEW_DIFF);
+            setReview(null);
+            setError(null);
+          }}
+          disabled={loading}
+          className="btn-secondary !py-1.5 !px-3.5 text-xs font-semibold"
+        >
+          Load Vulnerability Diff
+        </button>}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Left Column: Diff Input */}
+        <div className="vercel-card p-6 flex flex-col space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-workspace-line">
+            <span className="text-xs font-semibold text-slate-800 dark:text-workspace-ink uppercase tracking-wider">
+              {mode === 'source' ? (sourceFile || 'Source preview') : 'Proposed diff'}
+            </span>
+            <span className="text-xs font-mono rm-muted">
+              {inputText ? inputText.trimEnd().split('\n').length : 0} lines
+            </span>
+          </div>
+
+          <textarea
+            rows={15}
+            aria-label={mode === 'source' ? 'Selected file source' : 'Proposed Git diff'}
+            value={inputText}
+            readOnly={mode === 'source'}
+            onChange={(e) => setDiffText(e.target.value)}
+            placeholder={mode === 'source' ? 'Select a repository file to load its source.' : 'Select Git changes or paste a unified diff.'}
+            className="w-full bg-slate-50 dark:bg-workspace-raised border border-slate-200 dark:border-workspace-line rounded-xl p-3 font-mono text-xs text-slate-900 dark:text-workspace-ink focus:outline-none focus:ring-2 focus:ring-slate-400 leading-relaxed resize-none flex-1"
+          />
+
+          <button
+            onClick={handleReview}
+            disabled={loading || !canReview}
+            className="btn-primary w-full"
+          >
+            {loading ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Checking {mode === 'source' ? 'file source' : 'Git changes'}…</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 fill-current" />
+                <span>{mode === 'source' ? 'Review file' : 'Review diff'}</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Right Column: Review Findings & Recommendations */}
+        <div className="vercel-card p-6 flex flex-col space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-workspace-line">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-workspace-ink flex items-center space-x-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-workspace-success" />
+              <span>Review Findings & Verdict</span>
+            </h3>
+            <div className="flex items-center space-x-2">
+              {review && (
+                <div className="flex items-center space-x-1.5 text-xs">
+                  <Filter className="w-3.5 h-3.5 rm-muted" />
+                  <select
+                    value={severityFilter}
+                    onChange={(e) => setSeverityFilter(e.target.value)}
+                    className="bg-slate-50 dark:bg-workspace-raised border border-slate-200 dark:border-workspace-line text-slate-800 dark:text-workspace-ink rounded-xl px-2.5 py-1 text-xs focus:outline-none"
+                  >
+                    <option value="ALL">All Severities</option>
+                    <option value="high">High Severity</option>
+                    <option value="medium">Medium Severity</option>
+                    <option value="low">Low / Info</option>
+                  </select>
+                </div>
+              )}
+              {review && review.review_mode !== 'source' && (
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-bold uppercase border ${getRecommendationBadge(review.approval_recommendation)}`}>
+                  {review.approval_recommendation}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {error && (
+            <div className="p-3.5 bg-rose-50 dark:bg-workspace-surface border border-rose-200 dark:border-workspace-line rounded-xl text-rose-700 dark:text-workspace-error text-xs">
+              {error}
+            </div>
+          )}
+
+          {!review ? (
+            <div className="py-24 text-center rm-muted text-xs flex flex-col items-center justify-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-workspace-raised flex items-center justify-center rm-muted">
+                <CheckSquare className="w-6 h-6 rm-muted" />
+              </div>
+              <p className="max-w-xs rm-muted">
+                {mode === 'source' ? 'Review the loaded file to see static findings by line.' : 'Review the Git diff to see findings and change risk.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4 text-xs overflow-y-auto max-h-[580px]">
+              {/* Verdict Summary Bar */}
+              {review.warnings?.map(warning => <p key={warning} className="rm-muted">{warning}</p>)}
+              <div className={review.review_mode === 'source' ? 'grid gap-2.5' : 'grid grid-cols-3 gap-2.5'}>
+                <div className="p-3 bg-slate-50 dark:bg-workspace-raised rounded-2xl border border-slate-100 dark:border-workspace-line">
+                  <span className="text-[10px] rm-muted uppercase font-semibold">Total Issues</span>
+                  <div className="text-lg font-bold text-slate-900 dark:text-workspace-ink mt-0.5">{review.findings.length}</div>
+                </div>
+                {review.review_mode !== 'source' && <><div className="p-3 bg-slate-50 dark:bg-workspace-raised rounded-2xl border border-slate-100 dark:border-workspace-line">
+                  <span className="text-[10px] rm-muted uppercase font-semibold">Risk Category</span>
+                  <div className="text-lg font-bold text-amber-600 dark:text-workspace-warning mt-0.5">{review.risk_category || 'N/A'}</div>
+                </div>
+                <div className="p-3 bg-slate-50 dark:bg-workspace-raised rounded-2xl border border-slate-100 dark:border-workspace-line">
+                  <span className="text-[10px] rm-muted uppercase font-semibold">Intent</span>
+                  <div className="text-lg font-bold text-slate-900 dark:text-workspace-ink mt-0.5">{review.patch_prediction || 'N/A'}</div>
+                </div></>}
+              </div>
+
+              {/* Findings List */}
+              <div className="space-y-3">
+                {review.findings.filter((f: ReviewFinding) => severityFilter === 'ALL' || f.severity.toLowerCase() === severityFilter.toLowerCase()).length === 0 ? (
+                  <div className="p-4 bg-emerald-50 dark:bg-workspace-surface border border-emerald-200 dark:border-workspace-line rounded-xl text-emerald-700 dark:text-workspace-success flex items-center space-x-2">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>No {severityFilter !== 'ALL' ? severityFilter : ''} findings detected!</span>
+                  </div>
+                ) : (
+                  review.findings
+                    .filter((f: ReviewFinding) => severityFilter === 'ALL' || f.severity.toLowerCase() === severityFilter.toLowerCase())
+                    .map((finding: ReviewFinding, idx: number) => (
+                    <div
+                      key={idx}
+                      className="p-4 bg-slate-50 dark:bg-workspace-raised border border-slate-200 dark:border-workspace-line rounded-2xl space-y-2 hover:border-slate-300 transition"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            finding.severity === 'high' ? 'bg-rose-50 text-rose-700 dark:bg-workspace-surface dark:text-workspace-error border border-rose-200 dark:border-workspace-line' :
+                            finding.severity === 'medium' ? 'bg-amber-50 text-amber-700 dark:bg-workspace-surface dark:text-workspace-warning border border-amber-200 dark:border-workspace-line' :
+                            'bg-slate-100 text-slate-700 dark:bg-workspace-raised dark:text-workspace-secondary border border-slate-200 dark:border-workspace-line'
+                          }`}>
+                            {finding.severity}
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-workspace-ink">{finding.title}</span>
+                        </div>
+                        <span className="font-mono text-[11px] rm-muted">
+                          {finding.file}:{finding.line_number}
+                        </span>
+                      </div>
+
+                      <p className="text-slate-600 dark:text-workspace-secondary text-xs leading-relaxed">{finding.description}</p>
+
+                      {finding.suggestion && (
+                        <div className="bg-white dark:bg-workspace-surface border border-slate-200 dark:border-workspace-line rounded-xl p-3 space-y-1.5 shadow-xs">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-emerald-600 dark:text-workspace-success">Recommended Fix:</span>
+                            <button
+                              onClick={() => copyToClipboard(finding.suggestion, idx)}
+                              className="flex items-center space-x-1 rm-muted hover:text-slate-900 dark:hover:text-workspace-ink transition font-medium"
+                            >
+                              {copiedIndex === idx ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span className="text-emerald-600 font-semibold">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <div className="font-mono text-slate-800 dark:text-workspace-ink text-xs bg-slate-50 dark:bg-workspace-raised p-2.5 rounded-lg border border-slate-100 dark:border-workspace-line">
+                            {finding.suggestion}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CodeReview;

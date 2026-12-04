@@ -1,52 +1,182 @@
-# Python
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
+*$py.class
+
+# C extensions
 *.so
 
-# Virtual environments
-.venv/
-venv/
-env/
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
-# IDE
-.vscode/
-.idea/
+# PyInstaller
+*.manifest
+*.spec
 
-# Tests / caches
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
+cover/
 
-# Logs
-*.log
+# Translations
+*.mo
+*.pot
 
-# Model checkpoints
-checkpoints/*.pt
-checkpoints/*.pth
-checkpoints/*.bin
+# Django / Flask / FastAPI stuff:
+instance/
+.webassets-cache
 
-# Raw/intermediate datasets
-data/raw/
-data/interim/
+# Scrapy stuff:
+.scrapy
 
-# Generated JSONL datasets
-data/processed/**/*.jsonl
+# Sphinx documentation
+docs/_build/
 
-# Environment/secrets
+# PyBuilder
+.pybuilder/
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# PEP 582; used by e.g. github.com/David-OConnor/pyflow and pdm
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
 .env
 .env.*
 !.env.example
+.venv
+.venv.*/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
 
-# OS
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# PyCharm / JetBrains
+.idea/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Node.js / Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.pnpm-debug.log*
+.next/
+out/
+dist/
+
+# SQLite databases & temp storage
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+repomind.db
+
+# Vector store and artifacts
+artifacts/
+datasets/
+models/checkpoints/
+
+# OS generated files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+/backend/neo4j-data/
+/backend/neo4j-backups/
 
-# Generated processed datasets
-data/processed/bug_classifier_splits/
-data/processed/historical_bug_classifier_splits/
-data/processed/bug_fix_dataset.json
-data/processed/change_classifier_dataset.json
-data/processed/change_classifier_with_history.json
-data/processed/diff_history.json
-data/processed/file_change_history.json
-data/processed/git_history.json
-data/processed/repository_dataset.json
+# Local checkouts, indexes, and workspace exports
+/backend/repos/
+/data/
+/test_repos/
+/output/
+/scratch/
+/project_structure.txt
+/_frontend-backups/
+/_phase4a_backups/
+/frontend.archive-*/
+/src_updated_frontend/
+/scratch_*.tsx
+/.repomind-history.git/
+/.repomind_check

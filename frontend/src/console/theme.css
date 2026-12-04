@@ -1,0 +1,568 @@
+/* Base console components and shared responsive layout. */
+:root {
+  --teal: #2ea37c;
+  --deep: #26201c;
+  --mint: #e7e2d8;
+  --aqua: #3d6f9e;
+  --ink: #231f1c;
+  --muted: #726960;
+  --surface: rgba(250, 248, 244, 0.92);
+  --solid: #f7f5f0;
+  --base: #ded7ca;
+  --wash: #ebe7de;
+  --line: #dcd5c8;
+  --success: #2ea37c;
+  --warning: #d9822b;
+  --danger: #d9534f;
+  --info: #3d6f9e;
+  --shadow: 0 10px 26px rgba(45, 36, 26, 0.08), 0 2px 5px rgba(45, 36, 26, 0.05), inset 0 1px 0 #ffffff;
+}
+
+/* ============================================================================
+   1. SHELL & AMBIENT BACKDROP
+   ============================================================================ */
+.rm-shell {
+  color: var(--ink);
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 255, 255, 0.32), transparent 45%),
+    linear-gradient(145deg, #dfd8cb 0%, #cdc5b7 100%);
+  padding: 12px;
+  gap: 12px;
+}
+
+.rm-shell-frame {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ============================================================================
+   2. FLOATING WORKSPACE HEADER
+   ============================================================================ */
+.rm-shell header.rm-topbar {
+  background: linear-gradient(180deg, #3f3730 0%, #241f1b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  color: #f6f4ef;
+  box-shadow:
+    0 12px 26px rgba(32, 24, 15, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  min-height: 54px;
+  padding: 7px 14px;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.rm-shell header.rm-topbar > div:first-child {
+  margin-right: auto;
+}
+
+.rm-topbar-repo {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f6f4ef;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.rm-topbar-repo:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.rm-topbar-pill {
+  background: linear-gradient(145deg, #faf8f4, #cac4b9 55%, #ebe7df);
+  color: #231f1c;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.28), inset 0 1px 0 #ffffff;
+  border-radius: 999px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rm-topbar-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.34), inset 0 1px 0 #ffffff;
+}
+
+.rm-topbar-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #faf8f4, #cac4b9 55%, #ebe7df);
+  color: #231f1c;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.28), inset 0 1px 0 #ffffff;
+  transition: transform 0.16s ease;
+}
+
+.rm-topbar-icon-btn:hover {
+  transform: translateY(-1px);
+}
+
+.dashboard-command-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: #151210;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 0.42rem 0.85rem;
+  color: #bfb8ae;
+  font-size: 0.76rem;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.18s, color 0.18s;
+}
+
+.dashboard-command-trigger:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.dashboard-command-trigger .rm-ai-orb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: conic-gradient(from 140deg, #60a5fa, #c084fc, #34d399, #38bdf8, #60a5fa);
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.55);
+}
+
+.dashboard-command-trigger kbd {
+  padding: 0.12rem 0.42rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6f4ef;
+  font: 600 0.68rem 'JetBrains Mono', monospace;
+}
+
+.rm-avatar {
+  border-radius: 50%;
+  background: linear-gradient(145deg, #faf8f4, #cac4b9 55%, #ebe7df);
+  color: #231f1c;
+  padding: 0.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 #ffffff;
+}
+
+/* Dark Mode Header Overrides */
+
+/* ============================================================================
+   3. WORKSPACE SIDEBAR
+   ============================================================================ */
+/* ============================================================================
+   4. WORKSPACE STAGE SHEET (.rm-page / .rm-graph-page) & FLOATING LIGHT DOCK
+   ============================================================================ */
+html.workspace-theme .rm-page,
+html.workspace-theme .rm-graph-page {
+  background:
+    radial-gradient(circle at 14px 14px, rgba(60, 52, 46, 0.22) 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 14px) 14px, rgba(60, 52, 46, 0.22) 2px, transparent 2.5px),
+    radial-gradient(circle at 14px calc(100% - 14px), rgba(60, 52, 46, 0.22) 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), rgba(60, 52, 46, 0.22) 2px, transparent 2.5px),
+    linear-gradient(180deg, #f7f5f0 0%, #ece8df 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 26px;
+  box-shadow:
+    0 20px 48px rgba(45, 36, 26, 0.14),
+    0 2px 6px rgba(45, 36, 26, 0.06),
+    inset 0 1px 0 #ffffff;
+  color: #231f1c;
+}
+
+html.workspace-theme .rm-page > div {
+  padding: clamp(16px, 1.8vw, 30px);
+  padding-bottom: 88px;
+  max-width: 1600px;
+}
+
+
+/* Preserve dark contrast inside explicit dark buttons, modals, code blocks, and graph dark frames */
+
+/* Bottom Floating Espresso Dock (Light Mode) */
+.rm-light-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3c342e 0%, #221d19 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 18px 36px rgba(24, 18, 12, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rm-light-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.rm-light-dock a,
+.rm-light-dock button.rm-dock-tab {
+  position: relative;
+  z-index: 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cfc8be;
+  white-space: nowrap;
+  transition: color 0.18s;
+}
+
+.rm-light-dock a:hover,
+.rm-light-dock button.rm-dock-tab:hover {
+  color: #ffffff;
+}
+
+.rm-light-dock a[aria-current="page"] {
+  color: #231f1c;
+  font-weight: 700;
+}
+
+.rm-light-dock-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #eae5dc 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 #ffffff;
+}
+
+.rm-light-dock-add {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+  background: linear-gradient(145deg, #faf8f4, #cac4b9 55%, #ebe7df);
+  color: #231f1c;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.28), inset 0 1px 0 #ffffff;
+  transition: transform 0.18s;
+}
+
+.rm-light-dock-add:hover {
+  transform: scale(1.06);
+}
+
+/* ============================================================================
+   5. PRIMITIVES, STAT CARDS, MODALS & ARCHITECTURE DIAGRAMS
+   ============================================================================ */
+.rm-card,
+.rm-toast {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(16px);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+
+.rm-card:hover {
+  transform: translateY(-4px);
+}
+
+.rm-chip,
+.rm-key,
+.rm-button,
+.rm-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  background: var(--solid);
+  color: var(--ink);
+}
+
+.rm-key {
+  font-family: 'JetBrains Mono', monospace;
+  border-radius: 6px;
+  padding: 0.12rem 0.4rem;
+}
+
+.rm-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 100%;
+  background: var(--success);
+  animation: rmPulse 2s infinite;
+}
+
+.rm-button {
+  justify-content: center;
+  min-height: 42px;
+  padding: 0.65rem 1.25rem;
+  color: #faf8f4;
+  background: linear-gradient(180deg, #3c342e 0%, #231e1a 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  font-weight: 700;
+  box-shadow: 0 6px 14px rgba(36, 28, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.18s, filter 0.18s, box-shadow 0.18s;
+}
+
+.rm-button:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.rm-button.secondary {
+  background: linear-gradient(180deg, #ffffff 0%, #ece8df 100%);
+  border-color: #d9d2c5;
+  color: #26201c;
+  box-shadow: 0 3px 8px rgba(45, 36, 26, 0.08), inset 0 1px 0 #ffffff;
+}
+
+.rm-button:active { transform: translateY(2px); }
+.rm-button:disabled { opacity: 0.55; }
+
+.rm-stat { padding: 1rem 1.2rem; position: relative; overflow: hidden; }
+.rm-stat span, .rm-empty { color: var(--muted); }
+.rm-stat strong { display: block; font-size: 1.65rem; letter-spacing: -0.04em; color: var(--ink); }
+.rm-stat svg { width: 30%; max-height: 32px; position: absolute; right: 8%; bottom: 18%; color: var(--teal); }
+
+/* Light Mode Corner Peel Effect on Metric Cards (Video 1 Detail) */
+html.workspace-theme .dashboard-metric .rm-stat::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, rgba(46, 163, 124, 0.34) 0%, rgba(46, 163, 124, 0.08) 50%, transparent 55%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+html.workspace-theme .dashboard-metric:hover .rm-stat::before {
+  opacity: 1;
+}
+
+.rm-progress { flex-direction: column; border-radius: 14px; align-items: stretch; }
+.rm-progress progress { height: 5px; accent-color: var(--teal); width: 100%; }
+.rm-toast, .rm-empty { padding: 1rem; }
+.rm-tooltip { position: relative; }
+.rm-tooltip [role=tooltip] { display: none; position: absolute; background: var(--solid); color: var(--ink); padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; z-index: 5; bottom: 100%; left: 0; }
+.rm-tooltip:is(:hover, :focus-within) [role=tooltip] { display: block; }
+
+.rm-skeleton {
+  height: 2rem;
+  border-radius: 10px;
+  background: linear-gradient(100deg, var(--wash), var(--surface), var(--wash));
+  background-size: 200%;
+  animation: rmShimmer 1.4s infinite;
+}
+
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+::selection { background: #2ea37c33; color: var(--ink); }
+@keyframes rmPulse { 50% { box-shadow: 0 0 0 4px rgba(46, 163, 124, 0.25); } }
+@keyframes rmShimmer { to { background-position: -200%; } }
+@media (prefers-reduced-motion: reduce) {
+  .rm-shell *, .rm-landing * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Route Page Transition Shimmer Overlay */
+.rm-route-transition {
+  position: relative;
+}
+.rm-viewport-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-height: calc(100dvh - 2rem);
+  width: min(28rem, calc(100vw - 2rem));
+  max-width: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--solid);
+  padding: 0;
+  box-shadow: var(--shadow);
+}
+.rm-viewport-dialog::backdrop { background: rgb(17 18 21 / 55%); }
+.rm-viewport-full { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+.rm-register-form { display: grid; gap: 1rem; padding: 1.5rem; }
+.rm-register-form h2 { font-size: 1.3rem; font-weight: 700; }
+.rm-register-form label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
+.rm-register-form :is(input,select) { width: 100%; background: var(--solid); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .65rem; }
+.rm-register-form footer { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
+.rm-register-form [role=alert] { overflow-wrap: anywhere; }
+.rm-route-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.rm-route-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.38) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: rmRouteSweep 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes rmRouteSweep {
+  from { transform: translateX(-100%); opacity: 0.9; }
+  to { transform: translateX(120%); opacity: 0; }
+}
+
+
+.rm-overview-top, .rm-history { display: grid; grid-template-columns: 2.15fr 1fr; gap: 14px; }
+.rm-overview-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 2.6vw, 44px);
+}
+.rm-overview-title { font-size: clamp(2.2rem, 3.4vw, 4.1rem); margin: 1rem 0; letter-spacing: -0.06em; font-weight: 800; line-height: 1.02; color: var(--ink); }
+.rm-overview-title em { font-style: normal; color: var(--teal); }
+.rm-overview-hero p { max-width: 46ch; color: var(--muted); font-size: 0.88rem; }
+.rm-hero-actions, .rm-quick, .rm-chart-head, .rm-event, .rm-quick strong { display: flex; align-items: center; gap: 1rem; }
+.rm-hero-actions { margin-top: 1.25rem; flex-wrap: wrap; }
+.rm-target { padding: 1rem; }
+.rm-caption, .rm-target dl, .rm-chart-head button { font: 600 0.73rem 'JetBrains Mono', monospace; }
+.rm-target dl > div, .rm-chart-head { display: flex; justify-content: space-between; gap: 0.5rem; }
+.rm-target dl > div { padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.rm-target dd { color: var(--ink); font-weight: 600; }
+.rm-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.rm-quick { padding: 0.65rem 1rem; flex-wrap: wrap; justify-content: space-between; font-size: 0.8rem; }
+.rm-quick a { border: 1px solid var(--line); background: var(--solid); padding: 0.45rem 0.85rem; border-radius: 24px; transition: border-color 0.15s, transform 0.15s; }
+.rm-quick a:hover { border-color: var(--teal); transform: translateY(-1px); }
+.rm-history { grid-template-columns: 1fr 1fr; }
+.rm-history > .rm-card { padding: 1.2rem; min-width: 0; }
+.rm-history h2 { font-weight: bold; }
+.rm-event { padding: 0.6rem 0; border-bottom: 1px solid var(--line); font-size: 0.8rem; }
+.rm-event time { margin-left: auto; }
+.rm-chart-head button { padding: 0.35rem 0.65rem; border-radius: 999px; color: var(--muted); }
+.rm-chart-head button[aria-pressed=true] { background: linear-gradient(180deg, #3c342e, #241f1b); color: #ffffff; }
+.rm-notice { position: fixed; right: 1rem; bottom: 4.5rem; z-index: 60; }
+
+.rm-dialog { position: fixed; top: 12vh; margin: 0 auto; padding: 0; width: min(92vw, 460px); border-radius: 20px; border: 1px solid var(--line); background: var(--solid); color: var(--ink); box-shadow: 0 24px 54px rgba(0, 0, 0, 0.35); }
+.rm-dialog::backdrop { background: rgba(20, 16, 12, 0.55); backdrop-filter: blur(4px); }
+.rm-dialog > div { padding: 12px; }
+.rm-dialog label, .rm-results button { display: flex; align-items: center; gap: 0.65rem; padding: 0.65rem; width: 100%; }
+.rm-dialog input { background: transparent; flex: 1; min-width: 0; color: inherit; }
+.rm-results { max-height: 52vh; overflow: auto; }
+.rm-results button { justify-content: space-between; border-radius: 10px; text-align: left; }
+.rm-results button.active, .rm-results button:hover { background: var(--mint); color: var(--ink); }
+
+.rm-page .btn-secondary-dark {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff, #ece8df);
+  color: #231f1c;
+  border: 1px solid #d8d1c4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  font-weight: 600;
+  box-shadow: 0 3px 8px rgba(45, 36, 26, 0.08), inset 0 1px 0 #ffffff;
+}
+
+.rm-page h1, .rm-page h2 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
+
+/* Architecture Diagram Containers */
+.rm-diagram-card {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 26px);
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.rm-diagram-card > h3, .rm-diagram-card > div:first-child:not(.rm-diagram-frame) h3 {
+  color: var(--ink);
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  line-height: 1.4;
+}
+.rm-diagram-card > p, .rm-diagram-card > div:first-child:not(.rm-diagram-frame) p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.rm-diagram-frame { min-width: 0; }
+.rm-schema-count {
+  color: var(--ink);
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font: 600 0.78rem 'JetBrains Mono', monospace;
+}
+
+/* Architecture Mermaid & Graph Theme Integration (Preserves exact graph layout & interaction) */
+.rm-diagram {
+  background: linear-gradient(180deg, #faf8f4, #f0ede5);
+  color: #231f1c;
+}
+.rm-diagram svg { background: transparent !important; }
+.rm-diagram .cluster rect { fill: #eeeae1 !important; stroke: #cfc7b8 !important; }
+.rm-diagram .node :is(rect, polygon, circle, path) { fill: #ffffff !important; stroke: #3d6f9e !important; }
+.rm-diagram :is(.nodeLabel, .cluster-label, .edgeLabel) { color: #231f1c !important; }
+.rm-diagram text { fill: #231f1c !important; }
+.rm-diagram .edgeLabel { background: #faf8f4 !important; }
+
+/* Card & Metric Lift Transitions */
+.rm-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.rm-card:hover {
+  transform: translateY(-4px);
+}
+html.workspace-theme .dashboard-metric:hover .rm-card.rm-stat,
+html.workspace-theme .rm-card:hover {
+  box-shadow: 0 18px 34px rgba(34, 28, 22, 0.14), inset 0 1px 0 #ffffff;
+}
+
+/* Full Repository Topology Graph Dark Frame */
+
+html.workspace-theme .rm-graph-dark {
+  --solid: #f7f5f0;
+  --wash: #ebe7de;
+  --line: #d8d0c2;
+  --ink: #231f1c;
+  --muted: #6f665d;
+  color: #231f1c;
+}
+
+@media (max-width: 950px) {
+  .rm-overview-top { grid-template-columns: 1.5fr 1fr; }
+}
+@media (max-width: 740px) {
+  .rm-shell { padding: 6px; }
+  .rm-history, .rm-overview-top { grid-template-columns: 1fr; }
+  .rm-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rm-quick { justify-content: flex-start; }
+  .rm-event { flex-wrap: wrap; }
+  .rm-light-dock { display: none; }
+  .dashboard-command-trigger span, .dashboard-command-trigger kbd { display: none; }
+}
+@media (max-width: 960px) {
+  .dashboard-command-trigger span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rm-card:hover, .dashboard-metric:hover { transform: none !important; }
+}
