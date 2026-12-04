@@ -10,10 +10,13 @@ import {
   FileCode2,
   GitBranch,
   Layers,
+  Linkedin,
+  Mail,
   Menu,
   Network,
   X,
 } from "lucide-react";
+import { REPOMIND_DEVELOPERS } from "../console/components/developerProfiles";
 import { useFooterMotion, useHomeMotion } from "../motion";
 import "./landing.css";
 
@@ -233,6 +236,7 @@ export default function LandingPage({ onComplete, onSignIn, signedIn }: Props) {
             ["Product", "#rm-preview"],
             ["Workflow", "#workflow"],
             ["Workspace", "#showcase"],
+            ["Developers", "#developers"],
             ["FAQ", "#faq"],
           ].map(([label, href]) => (
             <a key={label} href={href} onClick={() => setMenu(false)}>
@@ -420,6 +424,42 @@ export default function LandingPage({ onComplete, onSignIn, signedIn }: Props) {
           ))}
         </div>
       </section>
+      <section className="rm-width rm-section" id="developers" aria-labelledby="rm-developers-title">
+        <div className="rm-heading home-section-head">
+          <h2 id="rm-developers-title">Meet the developers</h2>
+        </div>
+        <div className="rm-developers-grid">
+          {REPOMIND_DEVELOPERS.map((developer) => (
+            <article className="rm-developer-card" key={developer.id}>
+              <div className="rm-developer-photo">
+                <img
+                  src={developer.photoUrl}
+                  alt=""
+                  width={800}
+                  height={800}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div className="rm-developer-copy">
+                <h3>{developer.name}</h3>
+                <p>{developer.role}</p>
+                <div className="rm-developer-links">
+                  <a href={developer.linkedinUrl} target="_blank" rel="noopener noreferrer"
+                    aria-label={`${developer.name} on LinkedIn`}>
+                    <Linkedin size={16} aria-hidden="true" /> LinkedIn
+                  </a>
+                  {developer.email && (
+                    <a href={`mailto:${developer.email}`} aria-label={`Email ${developer.name}`}>
+                      <Mail size={16} aria-hidden="true" /> Email
+                    </a>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
       <section className="portfolio-cta" aria-labelledby="rm-closing">
         <div className="brief-stage">
           <div className="brief-wash" />
@@ -453,6 +493,7 @@ export default function LandingPage({ onComplete, onSignIn, signedIn }: Props) {
               <h3>Product</h3>
               <a href="#workflow">Workflow</a>
               <a href="#comparison">Comparison</a>
+              <a href="#developers">Developers</a>
               <a href="#faq">Questions</a>
             </div>
             <div>

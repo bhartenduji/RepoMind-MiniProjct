@@ -523,6 +523,75 @@ html:has(.rm-paper) {
 .rm-capabilities button > svg {
   margin-top: 18px;
 }
+.rm-developers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2.4vw, 28px);
+}
+.rm-developer-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #fffcf8;
+  box-shadow: 0 10px 25px #3a24120c;
+}
+.rm-developer-photo {
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  background: #e8ded3;
+}
+.rm-developer-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 36%;
+}
+.rm-developer-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: clamp(16px, 2.3vw, 26px);
+}
+.rm-developer-copy h3 {
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 1.2;
+}
+.rm-developer-copy p {
+  color: var(--muted);
+  font-size: 15px;
+}
+.rm-developer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.rm-developer-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.rm-developer-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rm-developer-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .rm-developer-card:hover {
+    transform: perspective(900px) translateY(-5px) rotateX(2deg);
+    box-shadow: 0 18px 42px #3a241225;
+  }
+}
 .rm-end {
   overflow: clip;
   background: var(--deep);
@@ -675,7 +744,8 @@ html:has(.rm-paper) {
   }
   .rm-feature,
   .rm-comparison,
-  .rm-capabilities {
+  .rm-capabilities,
+  .rm-developers-grid {
     grid-template-columns: 1fr;
   }
   .rm-feature.swap .rm-art {
