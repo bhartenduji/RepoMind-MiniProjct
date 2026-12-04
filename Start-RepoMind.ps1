@@ -3,7 +3,7 @@ param([switch]$NoBrowser)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath($PSScriptRoot);$Backend=Join-Path $Root 'backend';$Frontend=Join-Path $Root 'frontend'
 $Python=Join-Path $Root '.venv\Scripts\python.exe';$Vite=Join-Path $Frontend 'node_modules\vite\bin\vite.js'
-$StateDir=Join-Path $env:LOCALAPPDATA 'RepoMind\Runtime';$LogDir=Join-Path $env:LOCALAPPDATA 'RepoMind\Logs';$StateFile=Join-Path $StateDir 'processes.json';$Neo4j='repotest-graph-neo4j-1'
+$StateDir=Join-Path $env:LOCALAPPDATA 'RepoMind\Runtime';$LogDir=Join-Path $env:LOCALAPPDATA 'RepoMind\Logs';$StateFile=Join-Path $StateDir 'processes.json'
 New-Item -ItemType Directory -Force -Path $StateDir,$LogDir|Out-Null
 function PortFree([int]$n){$l=$null;try{$l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$n);$l.Start();return $true}catch{return $false}finally{if($l){$l.Stop()}}}
 function ApiOk([int]$n){try{$b="http://127.0.0.1:$n";$o=Invoke-RestMethod "$b/openapi.json" -TimeoutSec 8;if($o.info.title -notmatch 'RepoMind'){return $false};$authStatus=Invoke-RestMethod "$b/api/v1/auth/status" -TimeoutSec 8;return ($null -ne $authStatus.providers)}catch{return $false}}
@@ -63,6 +63,41 @@ function Initialize-BackendEnvironment {
     }
 }
 
+function Get-LocalNeo4jPort {
+    $value = $env:NEO4J_URI
+    if ($null -eq $value) { $value = EnvVal 'NEO4J_URI' '' }
+    $uri = $null
+    if (![Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$uri)) { return }
+    if (!$uri.IsLoopback -or $uri.Scheme -notmatch '^(bolt|neo4j)(\+s|\+ssc)?$') { return }
+    if ($uri.Port -eq -1) { return 7687 }
+    return $uri.Port
+}
+
+function Start-ExistingNeo4j([string]$Docker, [int]$BoltPort) {
+    $ErrorActionPreference = 'Continue'
+    $composeFile = Join-Path $Root 'docker-compose.yml'
+    $containers = @(& $Docker compose --project-directory $Root -f $composeFile --profile neo4j ps --all --quiet neo4j 2>$null)
+    $containers += 'repotest-graph-neo4j-1'
+
+    foreach ($container in $containers) {
+        $info = & $Docker inspect --type container --format '{{.Name}} {{.State.Running}} {{json .HostConfig.PortBindings}}' $container 2>$null
+        if ($LASTEXITCODE -ne 0 -or !$info) { continue }
+        $name, $running, $published = $info -split ' ', 3
+        $bindings = ConvertFrom-Json -InputObject $published
+        $match = $bindings.'7687/tcp' | Where-Object {
+            $_.HostPort -eq [string]$BoltPort -and $_.HostIp -in @('', '127.0.0.1', '0.0.0.0', '::1', '::')
+        }
+        if (!$match) { continue }
+        if ($running -eq 'true') { return }
+
+        Write-Host "[RepoMind] Starting existing Neo4j container $($name.TrimStart('/'))."
+        & $Docker start $container | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'The existing Neo4j container did not start. Check Docker and workspace service health.' }
+        return
+    }
+    Write-Warning "No existing RepoMind Neo4j container publishes local Bolt port $BoltPort. Check the configured URI and Docker container."
+}
+
 function Initialize-OptionalServices {
     $ErrorActionPreference = 'Continue'
     $command = Get-Command docker.exe -ErrorAction SilentlyContinue
@@ -75,14 +110,27 @@ function Initialize-OptionalServices {
     if (!$version) {
         Start-Process -FilePath $docker -ArgumentList @('desktop', 'start') -WindowStyle Hidden
         Write-Warning 'Docker Desktop startup requested. RepoMind is continuing while the engine starts.'
-        return
+        return $docker
     }
     Write-Host "[RepoMind] Docker Engine ready ($version)."
-    $container = & $docker inspect --format '{{.State.Status}}' $Neo4j 2>$null | Select-Object -First 1
-    if ($container -and $container -ne 'running') {
-        & $docker start $Neo4j | Out-Null
-        if ($LASTEXITCODE -ne 0) { Write-Warning 'The existing Neo4j container did not start. Check workspace service health.' }
-    }
+    $boltPort = Get-LocalNeo4jPort
+    if ($boltPort) { Start-ExistingNeo4j $docker $boltPort }
+}
+
+function Wait-ForLocalNeo4j([string]$Docker) {
+    $boltPort = Get-LocalNeo4jPort
+    if (!$boltPort) { return }
+    $ErrorActionPreference = 'Continue'
+    $deadline = (Get-Date).AddSeconds(45)
+    do {
+        $version = & $Docker info --format '{{.ServerVersion}}' 2>$null | Select-Object -First 1
+        if ($version) {
+            Start-ExistingNeo4j $Docker $boltPort
+            return
+        }
+        Start-Sleep -Seconds 3
+    } while ((Get-Date) -lt $deadline)
+    Write-Warning 'Docker Desktop is still starting. Run the launcher again once the engine is ready to recover the local Neo4j container.'
 }
 
 try{
@@ -91,7 +139,7 @@ try{
  $nc=Get-Command node.exe -ErrorAction SilentlyContinue;if(!$nc){$nc=Get-Command node -ErrorAction SilentlyContinue};if(!$nc){throw 'Node.js not found.'};$Node=$nc.Source
  $env:HF_HUB_OFFLINE='1';$env:TRANSFORMERS_OFFLINE='1';$env:HF_HUB_DISABLE_TELEMETRY='1'
  Initialize-BackendEnvironment
- Initialize-OptionalServices
+ $pendingDocker = Initialize-OptionalServices
  $auth=(EnvVal 'AUTH_REQUIRED' 'false').ToLowerInvariant();if($auth -notin @('true','false')){throw 'AUTH_REQUIRED must be true or false in backend/.env.'}
  $old=$null;if(Test-Path $StateFile){try{$old=Get-Content $StateFile -Raw|ConvertFrom-Json}catch{}}
  $bp=$null;$beRun=$false;$list=@();if($old.backendPort){$list+=[int]$old.backendPort};$list+=8000..8099
@@ -103,5 +151,7 @@ try{
  else{Write-Host "[RepoMind] Reusing backend $bu."}
  if($feRun){if(!(ApiOk $fp)){throw "Existing RepoMind frontend at $fu has a proxy failure; no duplicate started."};$fe=ExistingEntry frontend $fp}
  else{$vars=@{REPOMIND_API_ORIGIN=$bu;VITE_API_BASE_URL='/api/v1';AUTH_ORIGIN=$fu;HF_HUB_OFFLINE='1';TRANSFORMERS_OFFLINE='1';HF_HUB_DISABLE_TELEMETRY='1'};foreach($k in $vars.Keys){[Environment]::SetEnvironmentVariable($k,[string]$vars[$k],'Process')};$out=Join-Path $LogDir "frontend-$stamp.out.log";$err=Join-Path $LogDir "frontend-$stamp.err.log";$args=('"{0}" --host 127.0.0.1 --port {1} --strictPort --configLoader runner' -f $Vite,$fp);$p=Start-Process -FilePath $Node -ArgumentList $args -WorkingDirectory $Frontend -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru;$fe=StateEntry $p frontend $fp;SaveState $be $fe $bp $fp;$end=(Get-Date).AddSeconds(60);$ok=$false;while((Get-Date)-lt $end){if(ApiOk $fp){$ok=$true;break};if(!(Get-Process -Id $p.Id -ErrorAction SilentlyContinue)){break};Start-Sleep 2};if(!$ok){throw "Frontend API proxy failed; inspect $LogDir"}}
- SaveState $be $fe $bp $fp;Write-Host "[RepoMind] AUTH_REQUIRED=$auth";Write-Host "[RepoMind] Backend: $bu";Write-Host "[RepoMind] Frontend: $fu";if(!$NoBrowser){Start-Process $fu};exit 0
+ SaveState $be $fe $bp $fp;Write-Host "[RepoMind] AUTH_REQUIRED=$auth";Write-Host "[RepoMind] Backend: $bu";Write-Host "[RepoMind] Frontend: $fu";if(!$NoBrowser){Start-Process $fu}
+ if ($pendingDocker) { Wait-ForLocalNeo4j $pendingDocker }
+ exit 0
 }catch{Write-Host "[RepoMind][ERROR] $($_.Exception.Message)" -ForegroundColor Red;exit 1}

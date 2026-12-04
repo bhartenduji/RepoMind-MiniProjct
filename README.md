@@ -71,9 +71,9 @@ The seven local intelligence capabilities are patch, code, bug, impact, architec
 
 ## Required services and Neo4j storage
 
-Docker Desktop provides sandbox verification. The Windows launcher requests Docker Desktop startup in the background if the engine is stopped. When the engine is already running, the launcher starts the existing Neo4j container repotest-graph-neo4j-1 if present. The workspace and sign-in can start while Docker or Neo4j is unavailable.
+Docker Desktop provides sandbox verification. When `NEO4J_URI` points to a local Bolt endpoint, the Windows launcher finds the existing Neo4j service for this Compose project and starts it if its published port matches. It also recognizes an existing legacy `repotest-graph-neo4j-1` container on that port. If Docker Desktop is still starting, the launcher opens the workspace and briefly waits for the engine before checking for the container again.
 
-The live Neo4j graph remains mounted from C:\Users\hp\Downloads\repotest\backend\neo4j-data. An empty backend/neo4j-data/ directory is prepared as a future REPOMIND-owned target; it is not mounted and no graph files were copied. Storage migration is pending a safe maintenance procedure and approval. See docs/neo4j-storage-migration-plan.md.
+The Compose Neo4j service stores graph data in the `repomind-neo4j` named volume. The launcher starts the existing container with its existing storage. For a new local setup, configure `NEO4J_URI`, `NEO4J_USER`, and `NEO4J_PASSWORD` in `backend/.env`, then provision only the graph service with `docker compose --env-file backend/.env --profile neo4j up -d neo4j` from the project root. Set `NEO4J_URI` to `bolt://127.0.0.1:7687` for the default Compose ports and `NEO4J_USER` to `neo4j`.
 
 SQLite remains at backend/repomind.db. Startup and shutdown do not reset or migrate database records or repository data.
 
@@ -81,10 +81,9 @@ SQLite remains at backend/repomind.db. Startup and shutdown do not reset or migr
 
 - Inspect %LOCALAPPDATA%\RepoMind\Logs\ for backend/frontend logs.
 - Occupied ports are never killed; the launcher searches the documented local ranges.
-- If Docker or Neo4j is unavailable, review the service cards in Settings & Status.
+- If Neo4j is unavailable, check `docker compose --profile neo4j ps --all neo4j`, the Bolt URI and credentials in `backend/.env`, and the Neo4j card in Settings & Status.
 - If the first dependency install fails, review the pip error and run the launcher again after resolving it.
 - docker-compose.yml remains a separate optional deployment configuration and is not the local launcher path.
 - React Router future warnings and Vite bundle-size warnings are non-blocking.
-- Neo4j continues to depend on the old repotest data directory until approved migration.
 
 The focused startup checks cover Python imports, Docker/Neo4j readiness, backend OpenAPI and health, Vite proxy health and local URLs. Do not reset live data to test startup.
