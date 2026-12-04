@@ -4,12 +4,14 @@ services:
     environment:
       ENVIRONMENT: production
       DEBUG: 'false'
+      HF_HUB_CACHE: /var/cache/repomind/huggingface/hub
       REPOS_DIR: /app/data/repos
       LOCAL_SANDBOX_FALLBACK: 'false'
       DOCKER_SANDBOX_ENABLED: 'true'
       SANDBOX_RUNNER_SOCKET: /run/repomind-verify/runner.sock
       SANDBOX_HEALTH_SOCKET: /run/repomind-verify/health.sock
     volumes:
+    - embedding-cache:/var/cache/repomind/huggingface/hub
     - /run/repomind-verify:/run/repomind-verify:ro
   caddy:
     image: caddy:2-alpine
@@ -26,3 +28,4 @@ services:
     - caddy-data:/data
 volumes:
   caddy-data: null
+  embedding-cache: null

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 import numpy as np
+from pydantic import TypeAdapter, ValidationError
 
 from app.core.logging import get_logger
 
@@ -34,6 +35,15 @@ class SearchResult:
     record: VectorRecord
     score: float
     retrieval_method: str = "vector"
+
+
+def _read_metadata(path: Path) -> dict[str, Any]:
+    raw = path.read_bytes()
+    try:
+        return TypeAdapter(Any).validate_json(raw)
+    except ValidationError:
+        # Keep compatibility with snapshots accepted by the original JSON reader.
+        return json.loads(raw)
 
 
 class FAISSVectorStore:
@@ -255,8 +265,7 @@ class FAISSVectorStore:
                 logger.debug(f"Metadata file {meta_file} does not exist; skipping load")
                 return
 
-            with open(meta_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
+            data = await asyncio.to_thread(_read_metadata, meta_file)
 
             self.dimension = data.get("dimension", self.dimension)
             self.id_list = data.get("id_list", [])

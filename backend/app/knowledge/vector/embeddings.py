@@ -1,6 +1,5 @@
 import asyncio
 import hashlib
-import json
 import math
 import os
 import re
@@ -23,7 +22,7 @@ class EmbeddingService:
         self._init_model()
 
     def _load_cached_minilm(self, sentence_transformer_cls):
-        if self.model_name.rsplit("/", 1)[-1].casefold() != "all-minilm-l6-v2":
+        if self.model_name.casefold() not in {"all-minilm-l6-v2", "sentence-transformers/all-minilm-l6-v2"}:
             return None
 
         hf_home = Path(os.environ.get("HF_HOME") or (Path.home() / ".cache" / "huggingface"))
@@ -42,50 +41,13 @@ class EmbeddingService:
         manifest_path = snapshot / "modules.json"
         if not manifest_path.is_file():
             return None
-        modules = json.loads(manifest_path.read_text(encoding="utf-8"))
-
-        normalize = next(
-            (item for item in modules if item.get("type", "").endswith(".Normalize")),
-            None,
-        )
-        if normalize is None:
-            return sentence_transformer_cls(str(snapshot))
-
-        normalize_config = snapshot / normalize.get("path", "") / "config.json"
-        if normalize_config.is_file():
-            return sentence_transformer_cls(str(snapshot))
-
-        transformer = next(
-            (item for item in modules if item.get("type", "").endswith(".Transformer")),
-            None,
-        )
-        pooling = next(
-            (item for item in modules if item.get("type", "").endswith(".Pooling")),
-            None,
-        )
-        if transformer is None or pooling is None:
-            return None
-
         try:
-            from sentence_transformers.sentence_transformer.modules import Pooling, Transformer
-        except ImportError:
-            from sentence_transformers.models import Pooling, Transformer
-
-        transformer_path = snapshot / transformer.get("path", "")
-        pooling_path = snapshot / pooling.get("path", "")
-        if not transformer_path.is_dir() or not (pooling_path / "config.json").is_file():
+            model = sentence_transformer_cls(str(snapshot), local_files_only=True)
+        except (OSError, ValueError) as exc:
+            logger.warning("Incomplete MiniLM snapshot; retrying the configured model: %s", exc)
             return None
-
-        logger.info(
-            "Using cached all-MiniLM-L6-v2 Transformer and Pooling modules; "
-            "encode() applies the configured L2 normalization."
-        )
-        return sentence_transformer_cls(
-            modules=[
-                Transformer(str(transformer_path)),
-                Pooling.load(str(pooling_path)),
-            ]
-        )
+        logger.info("Loaded the local MiniLM snapshot at revision %s", revision)
+        return model
 
     def _init_model(self) -> None:
         try:
