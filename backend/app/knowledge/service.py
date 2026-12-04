@@ -26,7 +26,8 @@ class KnowledgeService:
         self._graph_builder: Optional[GraphBuilder] = None
         self._retriever: Optional[HybridRetriever] = None
         self._initialized = False
-        self._lock = asyncio.Lock()
+        self._init_lock = asyncio.Lock()
+        self._graph_lock = asyncio.Lock()
         self._next_graph_retry = 0.0
 
     async def initialize(self) -> None:
@@ -34,7 +35,7 @@ class KnowledgeService:
         if self._initialized:
             return
 
-        async with self._lock:
+        async with self._init_lock:
             if self._initialized:
                 return
 
@@ -59,7 +60,7 @@ class KnowledgeService:
                 logger.warning(f"Could not load previous vector store snapshot: {e}")
 
             # 3. Graph Store
-            await self._resolve_graph_store_locked()
+            await self.get_graph_store()
 
             # 4. Graph Builder
             self._graph_builder = GraphBuilder(self._graph_store)
@@ -100,7 +101,7 @@ class KnowledgeService:
         return self._graph_store
 
     async def get_graph_store(self) -> GraphStore:
-        async with self._lock:
+        async with self._graph_lock:
             return await self._resolve_graph_store_locked()
 
     async def get_vector_store(self) -> FAISSVectorStore:
@@ -168,7 +169,7 @@ class KnowledgeService:
 
     async def close(self) -> None:
         """Persist data and close connections."""
-        async with self._lock:
+        async with self._init_lock, self._graph_lock:
             if self._vector_store:
                 try:
                     await self._vector_store.save()
