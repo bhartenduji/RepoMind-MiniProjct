@@ -1,81 +1,78 @@
-"""Paginated PDF rendering for the technical report export."""
+"""One-page, repository-scoped PDF export shared by the web and mobile clients."""
 
 from html import escape
 from io import BytesIO
-import re
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.platypus import Paragraph
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.reports.models import ComprehensiveRepositoryReport
 
 
-def render_report_pdf(markdown: str) -> bytes:
+def render_report_pdf(report: "ComprehensiveRepositoryReport") -> bytes:
     output = BytesIO()
-    document = SimpleDocTemplate(
-        output, pagesize=A4, title="RepoMind Technical Report", author="RepoMind",
-        leftMargin=42, rightMargin=42, topMargin=48, bottomMargin=48,
-    )
-    styles = getSampleStyleSheet()
-    styles["Title"].alignment = 0
-    styles["Title"].keepWithNext = True
-    styles["Heading2"].textColor = colors.HexColor("#075c5a")
-    code_style = ParagraphStyle(
-        "Code", parent=styles["Normal"], fontName="Courier", fontSize=8,
-        leading=11, backColor=colors.HexColor("#eef5f5"),
-    )
-    cell_style = ParagraphStyle(
-        "Cell", parent=styles["Normal"], fontSize=8, leading=10,
-    )
+    page = Canvas(output, pagesize=A4)
+    page.setTitle("RepoMind Repository Brief")
+    width, height = A4
+    margin = 48
+    available = width - 2 * margin
+    y = height - margin
+    summary = report.executive_summary
 
-    def rich_text(value: str) -> str:
-        value = escape(value)
-        value = re.sub(r"`([^`]+)`", r'<font name="Courier">\1</font>', value)
-        return re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", value)
+    def paragraph(value, size=11, bold=False, color="#202d36", limit=160):
+        nonlocal y
+        text = " ".join(str(value).split())
+        if len(text) > limit:
+            text = text[:limit - 3].rstrip() + "..."
+        style = ParagraphStyle("brief", fontName="Helvetica-Bold" if bold else "Helvetica",
+                               fontSize=size, leading=size + 4, textColor=colors.HexColor(color))
+        block = Paragraph(escape(text), style)
+        _, used = block.wrap(available, height)
+        y -= used
+        block.drawOn(page, margin, y)
+        y -= 5
 
-    def number_page(canvas, doc):
-        canvas.setFont("Helvetica", 9)
-        canvas.setFillColor(colors.HexColor("#475569"))
-        canvas.drawString(doc.leftMargin, 27, "RepoMind  /  Repository Report")
-        canvas.drawRightString(A4[0] - doc.rightMargin, 27, str(doc.page))
+    def heading(title):
+        nonlocal y
+        y -= 12
+        paragraph(title, 13, True, "#075c5a")
 
-    story = []
-    table_rows = []
-    in_code = False
-    headings = {1: "Title", 2: "Heading2", 3: "Heading3", 4: "Heading4"}
-    for line in [*markdown.splitlines(), ""]:
-        if not in_code and line.startswith("|") and line.endswith("|"):
-            cells = [cell.strip() for cell in line[1:-1].split("|")]
-            if not all(re.fullmatch(r":?-+:?", cell) for cell in cells):
-                table_rows.append(cells)
-            continue
-        if table_rows:
-            columns = max(map(len, table_rows))
-            rows = [[Paragraph(rich_text(cell), cell_style) for cell in row]
-                    for row in table_rows]
-            story.append(LongTable(
-                rows, colWidths=[(document.width - 12) / columns] * columns,
-                repeatRows=1, splitInRow=1,
-                style=TableStyle([
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#d3e9e8")),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1),
-                     [colors.white, colors.HexColor("#f4f7f9")]),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ]),
-            ))
-            table_rows = []
-        if line.startswith("```"):
-            in_code = not in_code
-        elif in_code:
-            content = escape(line).replace(" ", "&nbsp;")
-            story.append(Paragraph(content or "&nbsp;", code_style))
-        elif line.startswith("#") and " " in line:
-            marker, heading = line.split(" ", 1)
-            story.append(Paragraph(rich_text(heading), styles[headings.get(len(marker), "Heading4")]))
-        elif line and line != "---":
-            story.append(Paragraph(rich_text(line), styles["BodyText"]))
-        else:
-            story.append(Spacer(1, 5))
+    paragraph("RepoMind  /  Repository brief", 11, True, "#075c5a")
+    paragraph(report.repository_name, 22, True, limit=64)
+    paragraph("Snapshot: " + summary.snapshot_date, 9)
+    paragraph(summary.project_purpose, limit=210)
 
-    document.build(story, onFirstPage=number_page, onLaterPages=number_page)
+    heading("Repository at a glance")
+    paragraph(f"{summary.total_files:,} files    |    {summary.total_symbols:,} symbols    |    "
+              f"{summary.total_lines:,} indexed lines    |    {report.inventory.test_files_count:,} test files")
+    paragraph("Primary language: " + summary.primary_language, limit=85)
+    paragraph("Architecture: " + summary.architecture_style, limit=110)
+    git = report.git_analytics
+    paragraph(f"Git history: {git.total_commits:,} commits, {git.total_contributors:,} contributors"
+              if git.is_git_repo else "Git history unavailable for this snapshot.")
+
+    heading("Analysis highlights")
+    paragraph(f"Detected {report.api_catalog.total_endpoints:,} API endpoints and "
+              f"{report.database_er.tables_count:,} database tables.")
+    deps = report.module_dependencies
+    paragraph(f"Dependency analysis found {len(deps.circular_dependencies):,} cycles "
+              f"and {len(deps.hotspots):,} hotspots.")
+    paragraph(f"Indexing recorded {report.code_quality.parse_errors_count:,} parse errors.")
+
+    heading("Recommended next steps")
+    for item in summary.top_recommendations[:2] or ["No recommendations recorded."]:
+        paragraph(item, limit=130)
+
+    page.setFont("Helvetica", 9)
+    page.setFillColor(colors.HexColor("#52646d"))
+    page.drawString(margin, 32, "Full inventories and diagrams are available in the workspace report.")
+    page.drawRightString(width - margin, 32, "1 / 1")
+    page.showPage()
+    page.save()
     return output.getvalue()

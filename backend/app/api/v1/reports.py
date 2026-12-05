@@ -56,14 +56,14 @@ async def get_report_pdf(
     repository_id: str,
     session: AsyncSession = Depends(get_session),
 ):
-    """Download an A4 PDF of the repository's technical report."""
+    """Download a one-page A4 repository brief."""
     generator = ComprehensiveReportGenerator(session)
     try:
         report = await generator.generate(repository_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    pdf = await asyncio.to_thread(render_report_pdf, generator.to_markdown(report))
+    pdf = await asyncio.to_thread(render_report_pdf, report)
     return Response(
         content=pdf,
         media_type="application/pdf",
