@@ -307,7 +307,6 @@ export const Header: React.FC<HeaderProps> = ({
           <button className="rm-topbar-icon-btn" aria-label="Notifications" aria-expanded={alerts} onClick={()=>setAlerts(!alerts)}><Bell size={15}/></button>
           {alerts&&<div className="rm-alerts rm-card text-[#231f1c] dark:text-workspace-ink">{repositories.flatMap(r=>r.index_errors||[]).join(' · ')||(connected?'No indexing alerts.':'Indexing alerts unavailable.')}</div>}
         </div>
-        <a className="teal-workspace-link text-xs font-semibold whitespace-nowrap" aria-label="Teal workspace" href="/teal/"><Layers size={16}/><span>Teal workspace</span></a>
         <div className="relative" ref={accountRef}>
           <button
             type="button"
