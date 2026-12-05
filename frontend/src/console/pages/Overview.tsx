@@ -117,14 +117,16 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
   const [notice,setNotice] = useState('');
   const location=useLocation(), navigate=useNavigate();
   const recent = repos.filter(r=>r.last_indexed_commit && r.updated_at && Number.isFinite(Date.parse(r.updated_at))).sort((a,b)=>Date.parse(b.updated_at!)-Date.parse(a.updated_at!));
-  const counts = new Map<string,number>();
-  recent.forEach(r=>{
-    const stamp=Date.parse(r.updated_at!);
-    if(stamp < Date.now()-days*86400000) return;
-    const date=new Date(stamp).toISOString().slice(0,10);
-    counts.set(date,(counts.get(date)||0)+1);
-  });
-  const trend=Array.from(counts,([date,repositories])=>({date,repositories})).reverse();
+  const dayMs = 86400000;
+  const today = Math.floor(Date.now() / dayMs);
+  const trend = Array.from({length: days}, (_, index) => ({
+    date: new Date((today - days + 1 + index) * dayMs).toISOString().slice(0, 10),
+    repositories: 0,
+  }));
+  for (const repo of recent) {
+    const index = Math.floor(Date.parse(repo.updated_at!) / dayMs) - today + days - 1;
+    if (index >= 0 && index < days) trend[index].repositories += 1;
+  }
   const totalIndexedCommits = repos.reduce((acc, r) => acc + (r.last_indexed_commit ? 1 : 0), 0);
   const totalSymbols = repos.reduce((acc, r) => acc + (r.symbol_count || 0), 0);
   const totalFiles = repos.reduce((acc, r) => acc + (r.file_count || 0), 0);
@@ -237,7 +239,7 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
           <div className="dashboard-panel-head rm-chart-head"><h2><Activity/>Index activity</h2>
             <div role="group" aria-label="Analysis period">{[7,30,90].map(d=><button key={d} aria-pressed={days===d} onClick={()=>setDays(d)}>{d}D</button>)}</div>
           </div>
-          {loading ? <Skeleton/> : trend.length ? <>
+          {loading ? <Skeleton/> : trend.some(day => day.repositories > 0) ? <>
             <small>Repositories by latest index update</small>
             <ResponsiveContainer width="100%" height={145}><AreaChart data={trend} margin={{top:12,right:15,bottom:0,left:0}}>
               <defs>
@@ -249,7 +251,7 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
               <XAxis dataKey="date" tickFormatter={date=>String(date).slice(5)} fontSize={11} tickLine={false} axisLine={false}/>
               <YAxis allowDecimals={false} width={26} fontSize={11} tickLine={false} axisLine={false}/>
               <ChartTooltip contentStyle={{background:'var(--solid)',color:'var(--ink)',borderColor:'var(--line)',borderRadius:12}}/>
-              <Area name="Repositories" dataKey="repositories" stroke={'var(--teal)'} strokeWidth={2.5} fill="url(#analysis-fill)" dot={{r:3,fill:'var(--solid)'}}/>
+              <Area name="Repositories" dataKey="repositories" stroke={'var(--teal)'} strokeWidth={2.5} fill="url(#analysis-fill)" dot={days === 7}/>
             </AreaChart></ResponsiveContainer>
           </> : <EmptyState>{error ? 'Index history unavailable.' : 'No dated index updates in this period.'}</EmptyState>}
         </GlassCard>
