@@ -132,15 +132,25 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
   const totalFiles = repos.reduce((acc, r) => acc + (r.file_count || 0), 0);
   const activeRepo = repos.find((r) => r.id === selectedRepoId) || repos[0];
   useEffect(() => {
-    if (!repos.some(repo => repo.status === 'indexing')) return;
+    const indexing = repos.some(repo => repo.status === 'indexing');
+    if (!indexing && location.hash !== '#admin-controls') return;
     let active = true;
-    const timer = setTimeout(() => {
-      api.repositories.list().then(result => {
-        if (active) setRepos(result.repositories);
-      }).catch(cause => { if (active) setError(cause.message); });
-    }, 1500);
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        if (!document.hidden) {
+          const result = await api.repositories.list();
+          if (active) setRepos(result.repositories);
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not refresh repositories.');
+      } finally {
+        if (active) timer = setTimeout(refresh, indexing ? 1500 : 15000);
+      }
+    };
+    timer = setTimeout(refresh, indexing ? 1500 : 15000);
     return () => { active = false; clearTimeout(timer); };
-  }, [repos]);
+  }, [repos, location.hash]);
 
   // Group the current repository inventory by registration day. These traces
   // describe the inventory composition; they do not reconstruct past snapshots.

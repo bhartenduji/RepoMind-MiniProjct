@@ -137,12 +137,16 @@ function Office({ repositories, selectedId, focusId, onSelect, zoom, resetKey, r
     : ['#cda477', '#d4ad82', '#dfbc92', '#c69a6c', '#d8b489'];
   const { camera, size, invalidate } = useThree();
   const controls = useRef<any>(null);
+  const extraRows = Math.max(0, Math.ceil(repositories.length / 3) - 3);
+  const tileRows = 11 + Math.ceil(extraRows * 2.65 / 1.03);
+  const extension = (tileRows - 11) * 1.03;
+  const barSpacing = Math.min(0.65, 6 / Math.max(1, repositories.length));
   const maxSymbols = Math.max(1, ...repositories.map(repo => repo.symbol_count));
   useEffect(() => { controls.current?.reset(); invalidate(); }, [resetKey, invalidate]);
   useFrame((_, delta) => {
     const ortho = camera as OrthographicCamera;
     const focusIndex = repositories.findIndex(repo => repo.id === focusId);
-    const desiredTarget = focusIndex < 0 ? new Vector3(0,1.1,0) : new Vector3((-5.55 + (focusIndex % 3) * 2.8) * .42,1.2,(-2.35 + Math.floor(focusIndex / 3) * 2.65) * .42);
+    const desiredTarget = focusIndex < 0 ? new Vector3(0,1.1,extension / 2) : new Vector3((-5.55 + (focusIndex % 3) * 2.8) * .42,1.2,(-2.35 + Math.floor(focusIndex / 3) * 2.65) * .42);
     if (controls.current) {
       const oldTarget = controls.current.target.clone();
       const factor = reduced ? 1 : 1 - Math.exp(-delta * 3.5);
@@ -150,7 +154,7 @@ function Office({ repositories, selectedId, focusId, onSelect, zoom, resetKey, r
       ortho.position.add(controls.current.target.clone().sub(oldTarget));
       controls.current.update();
     }
-    const targetZoom = Math.min(size.width / 21.5, size.height / 14.5) * zoom * (focusIndex >= 0 ? 1.3 : 1);
+    const targetZoom = Math.min(size.width / (21.5 + extension * .65), size.height / (14.5 + extension * .82)) * zoom * (focusIndex >= 0 ? 1.3 : 1);
     ortho.zoom = reduced ? targetZoom : MathUtils.damp(ortho.zoom, targetZoom, 3.7, delta);
     ortho.updateProjectionMatrix();
   });
@@ -160,8 +164,8 @@ function Office({ repositories, selectedId, focusId, onSelect, zoom, resetKey, r
     <hemisphereLight args={darkMode ? ['#e4c6a6', '#332820', 1.2] : ['#fffdf5', '#c8c0b2', 1.8]}/>
     <directionalLight position={[-4, 13, 9]} color={darkMode ? '#f5ede4' : '#ffffff'} intensity={darkMode ? 1.55 : 2.5} castShadow shadow-mapSize={[1024, 1024]}
       shadow-camera-left={-11} shadow-camera-right={11} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={0.04}/>
-    <Block position={[0, -0.19, 0]} size={[16.4, 0.34, 11.4]} color={darkMode ? '#423428' : '#b88b61'}/>
-    {Array.from({ length: 11 }, (_, row) => Array.from({ length: 8 }, (_, col) =>
+    <Block position={[0, -0.19, extension / 2]} size={[16.4, 0.34, 11.4 + extension]} color={darkMode ? '#423428' : '#b88b61'}/>
+    {Array.from({ length: tileRows }, (_, row) => Array.from({ length: 8 }, (_, col) =>
       <Block key={`${row}-${col}`} position={[-7.15 + col * 2.04, 0, -5.15 + row * 1.03]} size={[2.015, 0.05, 1.007]}
         color={floor[(row * 3 + col * 7) % floor.length]}/>
     ))}
@@ -172,14 +176,14 @@ function Office({ repositories, selectedId, focusId, onSelect, zoom, resetKey, r
     <Block position={[-2.5, 3.35, -5.33]} size={[6.55, 2.4, 0.04]} color="#20272b"/>
     {repositories.map((repo, index) => {
       const h = 0.25 + (repo.symbol_count / maxSymbols) * 1.37;
-      return <Block key={repo.id} position={[-5.25 + index * 0.65, 2.48 + h / 2, -5.28]} size={[0.35, h, 0.045]}
+      return <Block key={repo.id} position={[-5.25 + index * barSpacing, 2.48 + h / 2, -5.28]} size={[barSpacing * .54, h, 0.045]}
         color={repo.id === selectedId ? '#df956f' : '#d8e6df'}/>;
     })}
     <Html position={[-5.35, 4.2, -5.21]} transform scale={0.35} zIndexRange={[3, 0]}>
       <div className="admin-office-wall-label"><span>REPOSITORY ACTIVITY</span><strong>{repositories.reduce((sum, repo) => sum + repo.symbol_count, 0).toLocaleString()} <small>indexed symbols</small></strong></div>
     </Html>
-    <Block position={[-3.3, 0.06, 0.45]} size={[9.2, 0.045, 8.1]} color={darkMode ? '#44372e' : '#eeeae2'}/>
-    <Plant position={[-7.05, 0.04, 4.65]} scale={1.4}/><Plant position={[7.13, 0.04, 4.65]} scale={1.45}/>
+    <Block position={[-3.3, 0.06, 0.45 + extension / 2]} size={[9.2, 0.045, 8.1 + extension]} color={darkMode ? '#44372e' : '#eeeae2'}/>
+    <Plant position={[-7.05, 0.04, 4.65 + extension]} scale={1.4}/><Plant position={[7.13, 0.04, 4.65 + extension]} scale={1.45}/>
     <Plant position={[-6.95, 0.04, -4.6]} scale={1.6}/><Plant position={[2.1, 0.04, -4.5]} scale={1.15}/>
     <Plant position={[7.18, 0.04, -4.6]} scale={1.5}/>
     <group position={[5.05, 0, -3.1]}>
@@ -221,7 +225,7 @@ export function AdminOfficeScene(props: AdminOfficeSceneProps) {
     {props.repositories.map(repo => <button key={repo.id} onClick={() => props.onSelect(repo.id)}>{repo.name}</button>)}</div>;
   return <div className="admin-office-canvas" aria-label="Interactive repository office">
     <SceneBoundary fallback={fallback}>
-      <Canvas orthographic camera={{ position: [8.5, 12.5, 18], zoom: 30, near: 0.1, far: 100 }} shadows
+      <Canvas orthographic camera={{ position: [8.5, 12.5, 18], zoom: 30, near: 0.1, far: Math.max(100, props.repositories.length * 3) }} shadows
         dpr={[1, 1.5]} gl={{ antialias: true, alpha: false }} fallback={fallback}>
         <Office {...props} reduced={reduced}/>
       </Canvas>
