@@ -20,6 +20,10 @@
   box-shadow: 0 24px 64px rgba(2, 12, 18, 0.72);
 }
 
+.rm-sign-in-subtitle,
+.rm-sign-in-helper { color: var(--auth-muted); font-size: 13px; line-height: 1.5; margin: -8px 0 18px; }
+.rm-sign-in-helper { margin: 14px 0 0; font-size: 12px; }
+
 html.light:not(:has(body.rm-landing-active)) .rm-sign-in,
 body:not(.rm-landing-active) html.light .rm-sign-in {
   --auth-text: #231f1c;

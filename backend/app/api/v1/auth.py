@@ -34,7 +34,8 @@ logger = get_logger("auth")
 SESSION_COOKIE = "repomind_session"
 FLOW_COOKIE = "repomind_oauth"
 OAUTH_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-SESSION_TTL = 8 * 60 * 60
+# Keep browser sessions bounded so a forgotten workstation is not left signed in all day.
+SESSION_TTL = 2 * 60 * 60
 OTP_TTL = 10 * 60
 DUMMY_PASSWORD_HASH = "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 

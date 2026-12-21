@@ -155,7 +155,8 @@ export function SignIn({
         </aside>
 
         <div className="rm-sign-in-form">
-          <h2 id="rm-sign-in-heading">{status?.user ? 'Your account' : 'Sign in to RepoMind'}</h2>
+          <h2 id="rm-sign-in-heading">{status?.user ? 'Your account' : 'Welcome back'}</h2>
+          {!status?.user && <p className="rm-sign-in-subtitle">Sign in securely to continue to your engineering workspace.</p>}
           {!status ? <p role="status">Checking sign-in availability…</p> : status.user ? (
             <p>{status.user.email}</p>
           ) : <>
@@ -200,6 +201,7 @@ export function SignIn({
               </div>
             </form>}
             {!Object.values(status.providers).some(Boolean) && <p>Sign-in providers need configuration in this workspace.</p>}
+            {status.providers.email && <p className="rm-sign-in-helper">Password sign-in creates a 2-hour session. Use the email code option when you prefer a passwordless sign-in.</p>}
           </>}
           {status && (!status.required || status.user) && <button type="button"
             className="rm-sign-in-local" onClick={onEnterWorkspace}>Enter Workspace <ArrowRight size={16} /></button>}
