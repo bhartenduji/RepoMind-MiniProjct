@@ -12,6 +12,7 @@ import { loadAuth, submitAuth, SignIn, type AuthStatus } from './landing/SignIn'
 import './landing/entry.css';
 const LandingPage = React.lazy(() => import('./landing/LandingPage'));
 const Overview = React.lazy(() => import('./pages/Overview').then(module => ({default:module.Overview})));
+const WorkspaceAccess = React.lazy(() => import('./pages/WorkspaceAccess'));
 const RepositoryExplorer = React.lazy(() => import('./pages/RepositoryExplorer').then(module => ({default:module.RepositoryExplorer})));
 const ArchitectureExplorer = React.lazy(() => import('./pages/ArchitectureExplorer').then(module => ({default:module.ArchitectureExplorer})));
 const Workspace = React.lazy(() => import('./pages/Workspace').then(module => ({default:module.Workspace})));
@@ -322,6 +323,7 @@ const AppContent: React.FC = () => {
         transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
       >
         <React.Suspense fallback={<div className="rm-skeleton m-6" role="status" aria-label="Loading page"/>}><Routes location={location}>
+          <Route path="/access" element={<WorkspaceAccess key={auth?.user?.email} />} />
           <Route
             path="/"
             element={

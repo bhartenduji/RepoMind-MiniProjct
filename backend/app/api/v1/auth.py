@@ -1,4 +1,4 @@
-"""Email registration, GitHub and Google OAuth, and workspace session management."""
+"""Sign-in, registration, and OAuth provider management for RepoMind."""
 
 import asyncio
 import base64
@@ -12,6 +12,7 @@ import time
 import uuid
 from email.message import EmailMessage
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -25,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
-from app.db.auth_models import AuthSession, AuthUser, EmailChallenge
+from app.db.auth_models import AuthSession, AuthUser, EmailChallenge, RoleDecision
 from app.db.engine import get_session
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -49,6 +50,23 @@ class VerifyInput(EmailInput):
 class EmailRegisterInput(EmailInput):
     password: str = Field(min_length=8, max_length=128)
     name: str | None = Field(default=None, max_length=120)
+    requested_role: Literal["developer", "team_lead", "admin"] = "developer"
+
+
+class RoleRequestInput(BaseModel):
+    requested_role: Literal["team_lead", "admin"]
+
+
+class RoleDecisionInput(RoleRequestInput):
+    approve: bool
+
+
+class AccountRoleInput(BaseModel):
+    role: Literal["developer", "team_lead", "admin"]
+
+
+class AccountActiveInput(BaseModel):
+    active: bool
 
 
 class EmailLoginInput(EmailInput):
@@ -169,10 +187,13 @@ async def _upsert_user(
     name: str | None = None,
     avatar_url: str | None = None,
     password_hash: str | None = None,
+    requested_role: str | None = None,
 ) -> AuthUser:
     now = int(time.time())
     user = await _find_user(session, email)
     if user:
+        if not user.is_active:
+            raise HTTPException(403, "This account has been disabled.")
         if password_hash:
             raise HTTPException(409, "This email is already registered. Use its existing sign-in method.")
         user.last_login_at = now
@@ -191,6 +212,7 @@ async def _upsert_user(
         avatar_url=avatar_url,
         created_at=now,
         last_login_at=now,
+        requested_role=requested_role,
     )
     session.add(user)
     await session.commit()
@@ -203,7 +225,9 @@ async def current_session(request: Request, session: AsyncSession) -> AuthSessio
         return None
     identity = await session.get(AuthSession, hashlib.sha256(token.encode()).hexdigest())
     if identity and identity.expires > int(time.time()) and _allowed(get_settings(), identity.email, identity.provider):
-        return identity
+        user = await _find_user(session, identity.email)
+        if user and user.is_active:
+            return identity
     return None
 
 
@@ -238,18 +262,11 @@ async def _repository_id_for_resource(
 
 
 async def _require_owned_repository(
-    session: AsyncSession, user_id: str, repository_id: str
+    session: AsyncSession, user_id: str, repository_id: str, minimum: str = "viewer"
 ) -> None:
-    from app.db.models import RepositoryModel
-    from app.schemas.repository import RepositoryStatus
+    from app.api.v1.team_access import require_permission
 
-    repository = await session.get(RepositoryModel, repository_id)
-    if (
-        not repository
-        or repository.status == RepositoryStatus.REMOVED.value
-        or repository.owner_user_id != user_id
-    ):
-        raise HTTPException(404, "Repository or resource not found.")
+    await require_permission(session, user_id, repository_id, minimum)
 
 
 async def _enforce_repository_scope(
@@ -280,8 +297,11 @@ async def _enforce_repository_scope(
         except (ValueError, UnicodeDecodeError):
             pass
 
+    minimum = "viewer" if request.method in {"GET", "HEAD", "OPTIONS"} else "editor"
+    if request.url.path.startswith(f"{get_settings().api_prefix}/repositories/") and request.method in {"PATCH", "DELETE"}:
+        minimum = "owner"
     for repository_id in repository_ids:
-        await _require_owned_repository(session, user_id, repository_id)
+        await _require_owned_repository(session, user_id, repository_id, minimum)
 
 
 async def require_session(request: Request, session: AsyncSession = Depends(get_session)) -> None:
@@ -295,7 +315,7 @@ async def require_session(request: Request, session: AsyncSession = Depends(get_
         _same_origin(request, settings)
 
     user = await _find_user(session, identity.email)
-    if not user:
+    if not user or not user.is_active:
         raise HTTPException(401, "Sign in to access this workspace.")
     request.state.auth_user_id = user.id
     await _enforce_repository_scope(request, session, user.id)
@@ -332,7 +352,130 @@ def _user_payload(email: str, provider: str, user: AuthUser | None) -> dict:
         "provider": provider,
         "name": user.name if user and user.name else _display_name_from_email(email),
         "avatar_url": user.avatar_url if user else None,
+        "id": user.id if user else None,
+        "role": _effective_role(user, get_settings()) if user else "developer",
+        "requested_role": user.requested_role if user else None,
+        "is_active": user.is_active if user else False,
     }
+
+
+def _effective_role(user: AuthUser, settings: Settings) -> str:
+    return "admin" if user.id == settings.auth_bootstrap_admin_id else user.role or "developer"
+
+
+async def _access_user(request: Request, session: AsyncSession, *, admin: bool = False) -> AuthUser:
+    settings = get_settings()
+    if request.method != "GET":
+        _same_origin(request, settings)
+    identity = await current_session(request, session)
+    user = await _find_user(session, identity.email) if identity else None
+    if user is None:
+        raise HTTPException(401, "Sign in to manage workspace access.")
+    if admin and _effective_role(user, settings) != "admin":
+        raise HTTPException(403, "Administrator access is required.")
+    return user
+
+
+@router.post("/access/request")
+async def request_access(
+    payload: RoleRequestInput, request: Request, session: AsyncSession = Depends(get_session),
+):
+    user = await _access_user(request, session)
+    role = _effective_role(user, get_settings())
+    if role == "admin" or role == payload.requested_role:
+        raise HTTPException(409, "Your current role already includes this access.")
+    user.requested_role = payload.requested_role
+    await session.commit()
+    return {"requested_role": user.requested_role}
+
+
+@router.get("/access/requests")
+async def list_access_requests(request: Request, response: Response, session: AsyncSession = Depends(get_session)):
+    await _access_user(request, session, admin=True)
+    result = await session.scalars(
+        select(AuthUser).where(AuthUser.requested_role.is_not(None)).order_by(AuthUser.created_at).limit(100)
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return [{"id": user.id, "email": user.email, "requested_role": user.requested_role} for user in result]
+
+
+@router.get("/access/users")
+async def list_access_users(request: Request, response: Response, session: AsyncSession = Depends(get_session)):
+    await _access_user(request, session, admin=True)
+    users = (await session.scalars(select(AuthUser).order_by(AuthUser.created_at.desc()).limit(500))).all()
+    response.headers["Cache-Control"] = "no-store"
+    return [{"id": user.id, "email": user.email, "name": user.name,
+             "role": _effective_role(user, get_settings()), "provider": user.provider,
+             "created_at": user.created_at, "last_login_at": user.last_login_at,
+             "is_active": user.is_active, "is_protected": user.id == get_settings().auth_bootstrap_admin_id}
+            for user in users]
+
+
+@router.post("/access/users/{user_id}/role")
+async def set_account_role(user_id: str, payload: AccountRoleInput, request: Request,
+                           session: AsyncSession = Depends(get_session)):
+    admin = await _access_user(request, session, admin=True)
+    if user_id in {admin.id, get_settings().auth_bootstrap_admin_id}:
+        raise HTTPException(403, "The bootstrap administrator or your own role cannot be changed here.")
+    subject = await session.get(AuthUser, user_id)
+    if not subject:
+        raise HTTPException(404, "Account not found.")
+    subject.role = payload.role
+    subject.requested_role = None
+    session.add(RoleDecision(id=str(uuid.uuid4()), actor_id=admin.id, subject_id=user_id,
+                             requested_role=payload.role, decision="assigned",
+                             decided_at=int(time.time())))
+    await session.commit()
+    return {"id": user_id, "role": payload.role}
+
+
+@router.post("/access/users/{user_id}/active")
+async def set_account_active(user_id: str, payload: AccountActiveInput, request: Request,
+                             session: AsyncSession = Depends(get_session)):
+    admin = await _access_user(request, session, admin=True)
+    if user_id in {admin.id, get_settings().auth_bootstrap_admin_id}:
+        raise HTTPException(403, "The bootstrap administrator or your own account cannot be disabled here.")
+    subject = await session.get(AuthUser, user_id)
+    if not subject:
+        raise HTTPException(404, "Account not found.")
+    subject.is_active = payload.active
+    if not payload.active:
+        await session.execute(delete(AuthSession).where(AuthSession.email == subject.email))
+    session.add(RoleDecision(id=str(uuid.uuid4()), actor_id=admin.id, subject_id=user_id,
+                             requested_role=subject.role, decision="enabled" if payload.active else "disabled",
+                             decided_at=int(time.time())))
+    await session.commit()
+    return {"id": user_id, "is_active": payload.active}
+
+
+@router.post("/access/requests/{user_id}")
+async def decide_access(
+    user_id: str, payload: RoleDecisionInput, request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    admin = await _access_user(request, session, admin=True)
+    if admin.id == user_id:
+        raise HTTPException(403, "Another administrator must review your request.")
+    values = {"requested_role": None}
+    if payload.approve:
+        values["role"] = payload.requested_role
+    updated = await session.execute(
+        update(AuthUser).where(
+            AuthUser.id == user_id, AuthUser.requested_role == payload.requested_role,
+        ).values(**values)
+    )
+    if updated.rowcount != 1:
+        raise HTTPException(409, "This request changed or has already been reviewed.")
+    session.add(RoleDecision(
+        id=str(uuid.uuid4()),
+        actor_id=admin.id,
+        subject_id=user_id,
+        requested_role=payload.requested_role,
+        decision="approved" if payload.approve else "declined",
+        decided_at=int(time.time()),
+    ))
+    await session.commit()
+    return {"approved": payload.approve}
 
 
 @router.get("/status")
@@ -438,8 +581,10 @@ async def configure_providers(
         raise HTTPException(400, "Configured AUTH_ORIGIN is invalid.")
 
     identity = await current_session(request, session)
-    if settings.auth_github_public and (not identity or not _allowed(settings, identity.email)):
+    if settings.auth_github_public and not identity:
         raise HTTPException(403, "OAuth settings are managed by the workspace owner.")
+    if identity or settings.auth_bootstrap_admin_id or not _is_local_origin(settings):
+        await _access_user(request, session, admin=True)
     google_id = _clean_env_value(payload.google_client_id, "google_client_id")
     google_secret = _clean_env_value(payload.google_client_secret, "google_client_secret")
     github_id = _clean_env_value(payload.github_client_id, "github_client_id")
@@ -600,6 +745,8 @@ async def oauth_callback(
         response.headers["location"] = "/?auth=complete"
     except BadData:
         logger.warning("%s OAuth flow cookie was missing, invalid, or expired", provider)
+    except HTTPException:
+        logger.warning("%s OAuth account is disabled", provider)
     except httpx.HTTPStatusError as exc:
         logger.warning("%s OAuth provider returned HTTP %d", provider, exc.response.status_code)
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
@@ -637,6 +784,7 @@ async def email_register(
         provider="email",
         name=clean_name,
         password_hash=_hash_password(payload.password),
+        requested_role=payload.requested_role if payload.requested_role != "developer" else None,
     )
     await _issue_session(response, request, session, settings, email, "email")
     return {"user": _user_payload(email, "email", user)}
@@ -659,7 +807,7 @@ async def email_login(
 
     user = await _find_user(session, email)
     valid_pw = _verify_password(payload.password, user.password_hash if user else None)
-    if not user or not valid_pw or not _allowed(settings, email):
+    if not user or not valid_pw or not _allowed(settings, email) or not user.is_active:
         if user and not user.password_hash and valid_pw is False:
             raise HTTPException(
                 401,

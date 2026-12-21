@@ -66,6 +66,16 @@ async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
+        auth_columns = await conn.run_sync(
+            lambda sync_conn: {column["name"] for column in inspect(sync_conn).get_columns("auth_users")}
+        )
+        if "role" not in auth_columns:
+            await conn.execute(text("ALTER TABLE auth_users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'developer'"))
+        if "requested_role" not in auth_columns:
+            await conn.execute(text("ALTER TABLE auth_users ADD COLUMN requested_role VARCHAR(20)"))
+        if "is_active" not in auth_columns:
+            await conn.execute(text("ALTER TABLE auth_users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
+
         columns = await conn.run_sync(
             lambda sync_conn: {column["name"] for column in inspect(sync_conn).get_columns("repositories")}
         )

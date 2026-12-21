@@ -48,7 +48,8 @@ export const navSections: NavSection[] = [
     title: 'WORKSPACE',
     items: [
       { path: '/', label: 'Overview', icon: LayoutDashboard },
-      { path: '/#admin-controls', label: 'Admin / Team Lead', icon: ShieldCheck },
+      { path: '/access', label: 'People & Permissions', icon: Users },
+      { path: '/#admin-controls', label: 'Repository Office', icon: ShieldCheck },
       { path: '/repositories', label: 'Repositories', icon: FolderGit2 },
       { path: '/architecture', label: 'Architecture', icon: GitFork },
       { path: '/workspace', label: 'Workspace Studio', icon: TerminalSquare },

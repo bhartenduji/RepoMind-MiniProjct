@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useReducedMotionPreference } from '../useReducedMotionPreference';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, MotionValue, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import { Box, ChartColumn, FlaskConical, FolderPlus, GitFork, House, Layers, Plus, ScanLine, ShieldCheck } from 'lucide-react';
+import { Box, ChartColumn, FlaskConical, FolderPlus, GitFork, House, Layers, Plus, ScanLine, ShieldCheck, Users } from 'lucide-react';
 
 const links = [
   { path: '/', label: 'Overview', Icon: House },
-  { path: '/#admin-controls', label: 'Admin', Icon: ShieldCheck },
+  { path: '/access', label: 'People', Icon: Users },
+  { path: '/#admin-controls', label: 'Office', Icon: ShieldCheck },
   { path: '/repositories', label: 'Repositories', Icon: Layers },
   { path: '/architecture', label: 'Architecture', Icon: GitFork },
   { path: '/workspace', label: 'Studio', Icon: Box },

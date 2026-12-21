@@ -1,0 +1,28 @@
+# People and private repository access
+
+RepoMind has three account roles. New accounts start as **Developer**. A person may request Team Lead or Admin access during email registration or from **People & Permissions** after signing in. A role request does not grant the role; an existing Admin must approve it.
+
+The first administrator must be selected by account ID in the backend environment:
+
+```dotenv
+AUTH_BOOTSTRAP_ADMIN_ID=<the-account-id-shown-in-people-and-permissions>
+```
+
+Restart the backend after changing this value. Do not choose an ID from a screenshot or email address without checking the account. Leave it unset until the intended owner's account ID is known. The bootstrap account cannot disable itself or change its own role through the web interface.
+
+## Team permissions
+
+- **Admin:** reviews role requests, sees the account directory and team directory, changes account roles, and disables accounts. Disabling immediately revokes that account's active sessions. Admin status does not grant access to someone else's private repository.
+- **Team Lead:** creates teams and adds or removes registered members in teams they lead. They can only manage a repository they own or one explicitly shared with their team.
+- **Developer:** sees their own repositories and those shared with their teams. Any repository owner may share it with a team they belong to.
+
+Repository grants are **Viewer** or **Editor**. A Viewer can read indexed details and reports. An Editor can also run indexing, analysis, review, and verification. Only the repository owner can edit repository settings, remove it, or change team shares. Removing a team member or revoking a share takes effect on the next request.
+
+Team Leads add an existing account by its registered email. There is no email invitation flow yet. The team creator stays a Team Lead. A private repository stays private until its owner explicitly shares it.
+
+## Deployment checks
+
+1. Keep `AUTH_REQUIRED=true`, a stable `AUTH_SECRET`, and an HTTPS `AUTH_ORIGIN` on the hosted service.
+2. Apply the release and restart the backend so new team and share tables are created and existing accounts gain the default Developer role.
+3. Sign in as the intended owner, copy the account ID from **People & Permissions**, set `AUTH_BOOTSTRAP_ADMIN_ID` in the private backend environment, and restart the backend.
+4. Check that a Developer cannot create a team, an unshared repository returns 404 to another person, a Viewer cannot index or change it, and a revoked share disappears from the repository list.

@@ -7,11 +7,21 @@ import {
   X,
 } from 'lucide-react';
 
+export type WorkspaceRole = 'developer' | 'team_lead' | 'admin';
+export const workspaceRoleLabels: Record<WorkspaceRole, string> = {
+  developer: 'Developer',
+  team_lead: 'Team Lead',
+  admin: 'Admin',
+};
+
 export interface AuthUser {
   email: string;
   provider: string;
   name?: string | null;
   avatar_url?: string | null;
+  id?: string;
+  role?: WorkspaceRole;
+  requested_role?: Exclude<WorkspaceRole, 'developer'> | null;
 }
 
 export interface AuthStatus {
@@ -80,6 +90,7 @@ export function SignIn({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [requestedRole, setRequestedRole] = useState<WorkspaceRole>('developer');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const passwordMode = mode === 'login' || mode === 'register';
@@ -95,7 +106,8 @@ export function SignIn({
     setBusy(true);
     setError('');
     try {
-      const payload = passwordMode ? { email, password } : mode === 'email/verify' ? { email, code } : { email };
+      const payload = mode === 'register' ? { email, password, requested_role: requestedRole }
+        : passwordMode ? { email, password } : mode === 'email/verify' ? { email, code } : { email };
       await submitAuth(mode, payload);
       if (mode === 'email/start') {
         setMode('email/verify');
@@ -169,6 +181,13 @@ export function SignIn({
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required
                 minLength={mode === 'register' ? 8 : 1} maxLength={128}
                 value={password} onChange={event => setPassword(event.target.value)} /></label>}
+              {mode === 'register' && <label>Workspace role
+                <select value={requestedRole} onChange={event => setRequestedRole(event.target.value as WorkspaceRole)}>
+                  {Object.entries(workspaceRoleLabels).map(([value, label]) =>
+                    <option key={value} value={value}>{label}</option>)}
+                </select>
+                <small>Team Lead and Admin access require approval. Your account starts as Developer.</small>
+              </label>}
               {mode === 'email/verify' && <label>Code sent to your email<input inputMode="numeric" autoComplete="one-time-code"
                 pattern="[0-9]{8}" required value={code} onChange={event => setCode(event.target.value)} /></label>}
               <button className="rm-sign-in-primary" disabled={busy}>{busy ? 'Please wait…' :

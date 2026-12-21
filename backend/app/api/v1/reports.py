@@ -14,6 +14,7 @@ from app.reports.models import ComprehensiveRepositoryReport
 from app.reports.pdf import render_report_pdf
 from app.knowledge.git_analyzer import GitHistoryAnalyzer, GitHistoryAnalysisResult
 from app.knowledge.github_insights import github_insights
+from app.api.v1.team_access import visible_repositories
 
 router = APIRouter(tags=["reports"])
 
@@ -103,7 +104,7 @@ async def get_project_health(
         owner_user_id = getattr(request.state, "auth_user_id", None)
         if not owner_user_id:
             raise HTTPException(status_code=401, detail="Sign in to access this workspace.")
-        statement = statement.where(RepositoryModel.owner_user_id == owner_user_id)
+        statement = statement.where(visible_repositories(owner_user_id))
         if project_id != "default":
             statement = statement.where(RepositoryModel.id == project_id)
     repos_res = await session.execute(statement)

@@ -356,7 +356,8 @@ html.light:not(:has(body.rm-landing-active)) .rm-sign-in .rm-oauth-soon-tag {
   margin-bottom: 4px;
 }
 
-.rm-sign-in input {
+.rm-sign-in input,
+.rm-sign-in select {
   border: 1px solid var(--auth-input-border);
   background: var(--auth-input-bg);
   border-radius: 10px;

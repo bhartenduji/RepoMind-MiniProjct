@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging, get_logger
 from app.core.errors import RepoMindError
 from app.db.engine import init_db, close_db
-from app.api.v1 import auth, health, repositories, intelligence, analysis, workflows, verification, reviews, reports
+from app.api.v1 import auth, health, repositories, intelligence, analysis, workflows, verification, reviews, reports, team_access
 from app.knowledge.service import get_knowledge_service
 
 logger = get_logger("main")
@@ -76,7 +76,7 @@ def create_app() -> FastAPI:
     prefix = settings.api_prefix
     app.include_router(auth.router, prefix=prefix)
     app.include_router(health.router, prefix=prefix)
-    for router in (repositories, intelligence, analysis, workflows, verification, reviews, reports):
+    for router in (repositories, intelligence, analysis, workflows, verification, reviews, reports, team_access):
         app.include_router(router.router, prefix=prefix, dependencies=[Depends(auth.require_session)])
     
     return app

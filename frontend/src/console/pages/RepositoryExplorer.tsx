@@ -39,6 +39,8 @@ import { api } from '../services/api';
 import { RepositoryItem, RepositorySummary, RepositoryFileItem } from '../types';
 import { notifyRepoSync } from '../services/repoSync';
 import { Link, useLocation } from 'react-router-dom';
+import { fetchJson } from '../services/transport';
+import { loadAuth } from '../landing/SignIn';
 
 interface RepoExplorerProps {
   selectedRepoId: string;
@@ -49,6 +51,7 @@ const COLORS = ['var(--plot-orange, #f59e0b)', 'var(--plot-cream, #38bdf8)', 'va
 
 export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId, onSelectRepo }) => {
   const [repos, setRepos] = useState<RepositoryItem[]>([]);
+  const [repoAccess, setRepoAccess] = useState<Record<string, 'owner' | 'editor' | 'viewer'>>({});
   const [summary, setSummary] = useState<RepositorySummary | null>(null);
   const [files, setFiles] = useState<RepositoryFileItem[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
@@ -160,6 +163,11 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
         const { repositories } = await api.repositories.list();
         if (!active) return;
         setRepos(repositories);
+        const auth = await loadAuth();
+        const permissions = auth.required
+          ? await fetchJson<Record<string, 'owner' | 'editor' | 'viewer'>>('/teams/repositories/access')
+          : Object.fromEntries(repositories.map(item => [item.id, 'owner' as const]));
+        if (active) setRepoAccess(permissions);
         const repo = repositories.find(item => item.id === selectedRepoId);
         if (!repo) return;
         const running = repo.status === 'indexing';
@@ -458,7 +466,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                       </span>
 
                       <div className="flex items-center space-x-1.5" onClick={(e) => e.stopPropagation()}>
-                        {catalogDeleteId === repo.id ? (
+                        {repoAccess[repo.id] === 'owner' && (catalogDeleteId === repo.id ? (
                           <div className="flex items-center space-x-1">
                             <button
                               onClick={() => handleCatalogDelete(repo.id)}
@@ -476,7 +484,6 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                             </button>
                           </div>
                         ) : (
-                          <>
                             <button
                               onClick={() => setCatalogDeleteId(repo.id)}
                               className="p-1.5 rounded-lg rm-panel hover:bg-rose-500/20 rm-muted hover:text-rose-400 border border-slate-800 transition"
@@ -484,6 +491,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
+                        ))}
                             <Link
                               to="/architecture"
                               onClick={(e) => {
@@ -497,8 +505,6 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                             >
                               <Layers className="w-3.5 h-3.5" />
                             </Link>
-                          </>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -564,18 +570,18 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
 
             {currentRepo && (
               <div className="flex items-center space-x-2">
-                <button
+                {(repoAccess[currentRepo.id] === 'owner' || repoAccess[currentRepo.id] === 'editor') && <button
                   onClick={() => void startIndex()}
                   disabled={indexing}
                   className="btn-primary-primary px-3.5 py-1.5 text-xs font-mono font-bold rounded-xl uppercase flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Play className={`w-3.5 h-3.5 ${indexing ? 'animate-spin' : ''}`} />
                   <span>{indexing ? 'Indexing Pipeline Running...' : 'Trigger Indexing'}</span>
-                </button>
+                </button>}
 
-                {currentRepo.status === 'index_failed' && currentRepo.source !== 'local' &&
+                {(repoAccess[currentRepo.id] === 'owner' || repoAccess[currentRepo.id] === 'editor') && currentRepo.status === 'index_failed' && currentRepo.source !== 'local' &&
                   <button className="btn-secondary" onClick={() => setShowRetryModal(true)}>Retry with token</button>}
-                {deleteConfirm ? (
+                {repoAccess[currentRepo.id] === 'owner' && (deleteConfirm ? (
                   <div className="flex items-center space-x-1">
                     <button
                       onClick={handleDelete}
@@ -598,7 +604,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                )}
+                ))}
               </div>
             )}
           </div>

@@ -343,6 +343,12 @@ export const Header: React.FC<HeaderProps> = ({
                 </span>
               </div>
 
+              <Link to="/access" onClick={() => setAccountOpen(false)}
+                className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium hover:bg-[#ebe6dc] dark:hover:bg-workspace-active">
+                <ShieldCheck size={14} />
+                Workspace access
+              </Link>
+
               <button
                 type="button"
                 onClick={() => {

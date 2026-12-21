@@ -19,6 +19,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.errors import NotFoundError, ValidationError, to_http_exception
 from app.knowledge.service import get_knowledge_service
+from app.api.v1.team_access import visible_repositories
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 logger = get_logger("api.repositories")
@@ -143,7 +144,7 @@ async def list_repositories(
         owner_user_id = getattr(request.state, "auth_user_id", None)
         if not owner_user_id:
             raise HTTPException(401, "Sign in to access this workspace.")
-        statement = statement.where(RepositoryModel.owner_user_id == owner_user_id)
+        statement = statement.where(visible_repositories(owner_user_id))
     result = await session.execute(statement.order_by(RepositoryModel.created_at.desc()))
     repos = result.scalars().all()
     return RepositoryListResponse(

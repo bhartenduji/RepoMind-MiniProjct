@@ -291,6 +291,40 @@ async def test_email_password_register_and_login_personal_and_work(open_auth_set
 
 
 @pytest.mark.asyncio
+async def test_registration_roles_require_admin_approval(open_auth_settings, client, monkeypatch):
+    registration = f"{PREFIX}/auth/register"
+    requests = f"{PREFIX}/auth/access/requests"
+    visitor = await client.post(registration, headers=ORIGIN, json={
+        "email": "visitor@example.com", "password": "visitor-password", "requested_role": "team_lead",
+    })
+    assert visitor.status_code == 200
+    account = visitor.json()["user"]
+    assert account["role"] == "developer"
+    assert account["requested_role"] == "team_lead"
+    decision = f"{requests}/{account['id']}"
+    approval = {"requested_role": "team_lead", "approve": True}
+    assert (await client.get(requests)).status_code == 403
+    assert (await client.post(decision, headers=ORIGIN, json=approval)).status_code == 403
+    await client.post(f"{PREFIX}/auth/logout", headers=ORIGIN)
+
+    owner = await client.post(registration, headers=ORIGIN, json={
+        "email": "owner@example.com", "password": "owner-password",
+    })
+    assert owner.status_code == 200
+    monkeypatch.setenv("AUTH_BOOTSTRAP_ADMIN_ID", owner.json()["user"]["id"])
+    assert (await client.get(requests)).json()[0]["id"] == account["id"]
+    assert (await client.post(decision, headers={"Origin": "https://other.example"}, json=approval)).status_code == 403
+    assert (await client.post(decision, headers=ORIGIN, json=approval)).status_code == 200
+    assert (await client.post(decision, headers=ORIGIN, json=approval)).status_code == 409
+    await client.post(f"{PREFIX}/auth/logout", headers=ORIGIN)
+    login = await client.post(f"{PREFIX}/auth/login", headers=ORIGIN, json={
+        "email": "visitor@example.com", "password": "visitor-password",
+    })
+    assert login.json()["user"]["role"] == "team_lead"
+    assert (await client.get(requests)).status_code == 403
+
+
+@pytest.mark.asyncio
 async def test_configure_oauth_providers_and_auth_guard(open_auth_settings, client, tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
     env_file.write_text("AUTH_SECRET=sign-in-test-secret-with-more-than-32-characters\n", encoding="utf-8")
