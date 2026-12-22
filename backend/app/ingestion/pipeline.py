@@ -25,6 +25,23 @@ from app.parsers.treesitter import ParserRegistry, SymbolExtractor
 logger = get_logger("ingestion.pipeline")
 
 
+def explain_git_clone_error(detail: str) -> str:
+    """Give an actionable indexing failure without exposing Git diagnostics or credentials."""
+    lower = detail.casefold()
+    if any(phrase in lower for phrase in (
+        "authentication failed", "could not read username", "permission denied (publickey)",
+        "invalid username or password", "http basic: access denied",
+    )):
+        return "GitHub denied repository access. Check that the token can read this repository, then retry indexing."
+    if "repository not found" in lower or ("not found" in lower and "github" in lower):
+        return "GitHub could not find this repository. Check the URL and your access to private repositories."
+    if ("remote branch" in lower and "not found" in lower) or "couldn't find remote ref" in lower:
+        return "The selected branch was not found. Update the repository branch and retry indexing."
+    if any(phrase in lower for phrase in ("timed out", "could not resolve host", "failed to connect")):
+        return "GitHub could not be reached. Check network access and retry indexing."
+    return "Git could not clone this repository. Check its URL, branch, and access token before retrying."
+
+
 def sanitize_remote_git_url(raw_url: str) -> tuple[str, str, str]:
     """Return a credential-safe display URL, clone URL, and remote hostname."""
     candidate = raw_url.strip().rstrip("/")
@@ -152,8 +169,7 @@ class IngestionPipeline:
                                 if not (target_clone_dir.is_dir() and (target_clone_dir / ".git").exists()):
                                     raise ValueError("Checkout appeared during clone publication and was preserved.")
                     except git.exc.GitCommandError as exc:
-                        detail = str(exc).replace(clone_url, safe_url)
-                        raise ValueError(f"Git clone failed for {safe_url}: {detail}") from exc
+                        raise ValueError(explain_git_clone_error(str(exc))) from None
                 repo_path = target_clone_dir
                 repo.path = str(target_clone_dir)
                 await self.session.commit()

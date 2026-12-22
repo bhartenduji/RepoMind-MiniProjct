@@ -14,6 +14,7 @@
 - Patch Intelligence can import a real GitHub pull request diff by number for the selected repository. The server applies repository read permissions, uses its stored GitHub token for private repositories, and caps imports at 1 MB before analysis.
 - Change proposal decisions now require the repository owner or a team lead on a team with edit access. Proposals record the creating user ID and the deciding user ID alongside the decision; ordinary repository editors cannot self-approve through the API.
 - Team Lead membership now requires an Admin-approved Team Lead or Admin account role. Demoting that account role immediately removes team management and proposal decision authority, even if its team membership row remains.
+- Git clone failures now give actionable access, missing repository, missing branch, and network guidance in the indexing job. Raw Git diagnostics are not returned to the workspace.
 
 ## Deployment status (2026-12-22)
 
@@ -21,7 +22,7 @@ Azure was verified on `b4fb144` with database, Neo4j, Docker Sandbox, and FAISS 
 
 ## Next product gates
 
-1. Guided repository onboarding: add GitHub App installation for private repositories without personal access tokens, and provide more specific recovery actions for failed imports.
+1. Guided repository onboarding: add GitHub App installation for private repositories without personal access tokens. Common Git clone failures now give specific recovery actions; other indexing failures still need deeper diagnosis.
 2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance is implemented; finding-level provenance remains.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: connect imported PR findings to impacted code and verification evidence, and measure false positives.
