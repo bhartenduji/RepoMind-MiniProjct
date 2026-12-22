@@ -76,3 +76,25 @@ async def test_email_code_sends_are_bounded_per_address(client, monkeypatch):
     assert limited.status_code == 429
     assert int(limited.headers['retry-after']) > 0
     assert len(sent) == 6
+
+
+@pytest.mark.asyncio
+async def test_password_failures_are_also_bounded_across_addresses(client, monkeypatch):
+    for name, value in {
+        'AUTH_REQUIRED': 'true', 'AUTH_ORIGIN': 'http://localhost:5173',
+        'AUTH_SECRET': 'rate-limit-test-secret-over-thirty-two-characters',
+        'AUTH_ALLOWED_EMAILS': '', 'AUTH_OPEN_REGISTRATION': 'false',
+    }.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(auth, '_verify_password', lambda password, stored: False)
+    headers = {'Origin': 'http://localhost:5173'}
+    for index in range(30):
+        response = await client.post('/api/v1/auth/login', headers=headers, json={
+            'email': f'user-{index}@example.org', 'password': 'wrong-password',
+        })
+        assert response.status_code == 401
+    blocked = await client.post('/api/v1/auth/login', headers=headers, json={
+        'email': 'another@example.org', 'password': 'wrong-password',
+    })
+    assert blocked.status_code == 429
+    assert int(blocked.headers['retry-after']) > 0
