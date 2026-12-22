@@ -12,6 +12,7 @@
 - The architecture score is a disclosed structural heuristic: 12 points per detected dependency cycle, 8 per layer violation, and 3 per hotspot. It returns no score without graph evidence and does not claim model confidence.
 - Repository Explorer displays the current indexing stage, percentage, and recorded failure reason. It polls only the lightweight status endpoint during indexing, then refreshes the file inventory when indexing finishes.
 - Patch Intelligence can import a real GitHub pull request diff by number for the selected repository. The server applies repository read permissions, uses its stored GitHub token for private repositories, and caps imports at 1 MB before analysis.
+- Change proposal decisions now require the repository owner or a team lead on a team with edit access. Proposals record the creating user ID and the deciding user ID alongside the decision; ordinary repository editors cannot self-approve through the API.
 
 ## Deployment status (2026-12-22)
 
@@ -23,6 +24,6 @@ Azure was verified on `b4fb144` with database, Neo4j, Docker Sandbox, and FAISS 
 2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance is implemented; finding-level provenance remains.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: connect imported PR findings to impacted code and verification evidence, and measure false positives.
-5. Team readiness: extend audit coverage beyond team access, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
+5. Team readiness: extend audit coverage beyond team access and proposal decisions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
 
 Integration of the team's high-end models is **deferred**. It requires an explicit go-ahead after the other product gates and will include versioned artifacts, compatibility checks, evaluations, and a safe rollback path.

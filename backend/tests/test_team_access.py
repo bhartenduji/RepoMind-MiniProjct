@@ -92,6 +92,21 @@ async def test_team_shares_enforce_owner_editor_viewer_and_revocation(open_auth_
     assert (await client.get(f"{BASE}/teams/repositories/access")).json()[repo_id] == "editor"
     assert (await client.patch(f"{BASE}/repositories/{repo_id}", headers=HEADERS,
                                json={"name": "Stolen"})).status_code == 403
+    proposal = await client.post(f"{BASE}/reviews/proposals", headers=HEADERS, json={
+        "repository_id": repo_id, "title": "Review this patch", "description": "Permission check",
+        "diff_text": "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x=1\n+x=2\n",
+    })
+    assert proposal.status_code == 201
+    proposal_id = proposal.json()["proposal_id"]
+    assert proposal.json()["created_by_user_id"] == ids["viewer"]
+    assert (await client.post(f"{BASE}/reviews/proposals/{proposal_id}/approve",
+                              headers=HEADERS, json={})).status_code == 403
+    as_user("lead")
+    approved = await client.post(f"{BASE}/reviews/proposals/{proposal_id}/approve",
+                                 headers=HEADERS, json={"comments": "Reviewed"})
+    assert approved.status_code == 200
+    assert approved.json()["approved_by"] == "lead@example.org"
+    assert approved.json()["decision_actor_id"] == ids["lead"]
     as_user("owner")
     assert (await client.delete(f"{BASE}/teams/repositories/{repo_id}/shares/{team_id}",
                                 headers=HEADERS)).status_code == 204

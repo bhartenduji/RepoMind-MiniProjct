@@ -32,6 +32,8 @@ class ChangeProposal(BaseModel):
     status: ProposalStatus = ProposalStatus.PENDING_REVIEW
     approved_by: Optional[str] = None
     approval_comments: Optional[str] = None
+    created_by_user_id: Optional[str] = None
+    decision_actor_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: Optional[datetime] = None
 

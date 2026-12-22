@@ -146,7 +146,8 @@ class ApprovalActionRequest(BaseModel):
 
 
 @router.post("/reviews/proposals", status_code=201)
-async def create_change_proposal(req: CreateProposalRequest, session: AsyncSession = Depends(get_session)):
+async def create_change_proposal(req: CreateProposalRequest, request: Request,
+                                 session: AsyncSession = Depends(get_session)):
     from app.reviews.proposals import get_proposal_manager
     from app.db.models import WorkspaceResult
     if not await session.get(RepositoryModel, req.repository_id):
@@ -157,6 +158,7 @@ async def create_change_proposal(req: CreateProposalRequest, session: AsyncSessi
         proposed_branch=req.proposed_branch or "feature/repomind-update",
         verification_results=req.verification_results,
     )
+    proposal.created_by_user_id = getattr(request.state, "auth_user_id", None)
     payload = proposal.model_dump(mode="json")
     session.add(WorkspaceResult(id=proposal.proposal_id, record_type="proposal",
                                 repository_id=req.repository_id, payload=payload))
@@ -186,12 +188,37 @@ async def _record_proposal_decision(proposal_id: str, req: ApprovalActionRequest
     record = await session.get(WorkspaceResult, proposal_id)
     if not record or record.record_type != "proposal":
         raise HTTPException(status_code=404, detail="Proposal not found")
+    if settings.auth_required:
+        from sqlalchemy import select
+        from app.db.auth_models import AuthUser, RepositoryShare, TeamMember
+
+        actor = await session.scalar(select(AuthUser).where(AuthUser.email == identity.email))
+        repo = await session.get(RepositoryModel, record.repository_id)
+        if not actor or not repo:
+            raise HTTPException(status_code=404, detail="Proposal not found")
+        if repo.owner_user_id != actor.id:
+            lead_share = await session.scalar(
+                select(TeamMember.id).join(
+                    RepositoryShare, RepositoryShare.team_id == TeamMember.team_id
+                ).where(
+                    RepositoryShare.repository_id == record.repository_id,
+                    RepositoryShare.permission == "editor",
+                    TeamMember.user_id == actor.id,
+                    TeamMember.role == "team_lead",
+                ).limit(1)
+            )
+            if not lead_share:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Only the repository owner or a team lead with edit access can decide a proposal.",
+                )
     proposal = ChangeProposal.model_validate(record.payload)
     if proposal.status != ProposalStatus.PENDING_REVIEW:
         raise HTTPException(status_code=409, detail=f"Proposal already has status {proposal.status}")
     proposal.status = ProposalStatus.APPROVED if decision == "approve" else ProposalStatus.REJECTED
     proposal.approved_by = identity.email if identity else req.reviewer
     proposal.approval_comments = req.comments
+    proposal.decision_actor_id = actor.id if settings.auth_required else None
     proposal.updated_at = datetime.now(timezone.utc)
     payload = proposal.model_dump(mode="json")
     result = await session.execute(update(WorkspaceResult)
