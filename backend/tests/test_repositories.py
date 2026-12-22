@@ -2,6 +2,9 @@ import pytest
 import tempfile
 import os
 
+from app.db.engine import get_session_factory
+from app.db.models import JobModel
+
 
 @pytest.mark.asyncio
 async def test_create_local_repository(client):
@@ -70,6 +73,22 @@ async def test_create_and_get_repository(client):
         assert get_resp.status_code == 200
         assert get_resp.json()["id"] == repo_id
         assert get_resp.json()["name"] == "my-project"
+
+
+@pytest.mark.asyncio
+async def test_status_reports_index_job_separately_from_other_jobs(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        created = await client.post("/api/v1/repositories", json={
+            "name": "progress-repo", "source": "local", "path": tmpdir,
+        })
+        repo_id = created.json()["id"]
+        async with get_session_factory()() as session:
+            session.add(JobModel(repository_id=repo_id, job_type="indexing", status="running", progress=0.5))
+            session.add(JobModel(repository_id=repo_id, job_type="analysis", status="completed", progress=1.0))
+            await session.commit()
+        response = await client.get(f"/api/v1/repositories/{repo_id}/status")
+        assert response.status_code == 200
+        assert response.json()["latest_index_job"]["progress"] == 0.5
 
 
 @pytest.mark.asyncio

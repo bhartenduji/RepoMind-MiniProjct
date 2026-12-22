@@ -57,6 +57,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [loading, setLoading] = useState(true);
   const [indexing, setIndexing] = useState(false);
+  const [indexJob, setIndexJob] = useState<{status: string; progress: number | null; error?: string | null} | null>(null);
   const location = useLocation();
   const [error, setError] = useState<string>(location.state?.indexingError || '');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -172,13 +173,19 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
         if (!repo) return;
         const running = repo.status === 'indexing';
         setIndexing(running);
-        const [sum, inventory] = await Promise.all([
-          api.repositories.summary(repo.id), api.repositories.files(repo.id),
-        ]);
+        const indexStatus = await api.repositories.status(repo.id);
         if (!active) return;
-        setSummary(sum);
-        setFiles(inventory.files);
-        if (running) timer = setTimeout(refresh, 1200);
+        setIndexJob(indexStatus.latest_index_job ?? null);
+        if (running) {
+          timer = setTimeout(refresh, 1200);
+        } else {
+          const [sum, inventory] = await Promise.all([
+            api.repositories.summary(repo.id), api.repositories.files(repo.id),
+          ]);
+          if (!active) return;
+          setSummary(sum);
+          setFiles(inventory.files);
+        }
       } catch (cause) {
         if (active) {
           setIndexing(false);
@@ -196,6 +203,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
   useEffect(() => {
     setSummary(null);
     setFiles([]);
+    setIndexJob(null);
     setDeleteConfirm(false);
     resetFileFilters();
   }, [selectedRepoId]);
@@ -272,6 +280,12 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
       {error && <div role="alert" className="rm-card p-3">
         {error} <button className="btn-secondary" onClick={() => { setError(''); setRefreshKey(key => key + 1); }}>Refresh</button>
       </div>}
+      {indexJob && selectedRepoId && (indexJob.status === 'running' || indexJob.status === 'pending') && <div className="rm-card p-3" role="status">
+        <div className="flex justify-between gap-3 text-sm"><strong>Indexing repository</strong><span>{Math.round((indexJob.progress ?? 0) * 100)}%</span></div>
+        <p className="rm-muted text-xs mt-1">{(indexJob.progress ?? 0) < 0.1 ? 'Preparing repository' : (indexJob.progress ?? 0) < 0.2 ? 'Fetching source' : (indexJob.progress ?? 0) < 0.9 ? 'Parsing files and symbols' : 'Building search and graph indexes'}</p>
+        <progress className="w-full mt-2" value={indexJob.progress ?? 0} max={1} aria-label="Repository indexing progress" />
+      </div>}
+      {indexJob?.status === 'failed' && indexJob.error && <div className="rm-card p-3" role="alert">Indexing failed: {indexJob.error}</div>}
       {/* =========================================================================
           PAGE HEADER & VIEW TOGGLES (All Repositories vs Active Detail)
           ========================================================================= */}

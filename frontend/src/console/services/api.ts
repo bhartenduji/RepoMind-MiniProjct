@@ -92,7 +92,7 @@ export const api = {
         method: 'POST',
       });
     },
-    status: async (id: string): Promise<{ repository_id: string; name: string; status: string; file_count: number; symbol_count: number; latest_job?: {status: string; progress: number; error?: string}; pipeline?: Record<string,string | null>; workflow_status?: string | null }> => {
+    status: async (id: string): Promise<{ repository_id: string; name: string; status: string; file_count: number; symbol_count: number; latest_job?: {status: string; progress: number; error?: string}; latest_index_job?: {status: string; progress: number | null; error?: string | null} | null; pipeline?: Record<string,string | null>; workflow_status?: string | null }> => {
       return fetchJson(`/repositories/${id}/status`);
     },
     summary: async (id: string): Promise<RepositorySummary> => {
