@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
 import uuid
@@ -18,10 +18,23 @@ router = APIRouter(prefix="/workflows", tags=["workflows"])
 logger = get_logger("api.workflows")
 
 
-async def _run_workflow_background(workflow_id: str, repository_id: str, user_request: str, max_steps: int, timeout_seconds: int):
+async def _run_workflow_background(workflow_id: str, repository_id: str, user_request: str, max_steps: int, timeout_seconds: int, actor_id: str | None = None):
     factory = get_session_factory()
     async with factory() as session:
         try:
+            from app.core.config import get_settings
+            if get_settings().auth_required:
+                from app.api.v1.team_access import repository_permission
+
+                permission = await repository_permission(session, actor_id or "", repository_id)
+                if permission not in {"owner", "editor"}:
+                    workflow = await session.get(WorkflowModel, workflow_id)
+                    if workflow:
+                        workflow.status = StatusEnum.BLOCKED.value
+                        workflow.report = {"error": "Repository access changed before the workflow started."}
+                        workflow.completed_at = datetime.now(timezone.utc)
+                        await session.commit()
+                    return
             orchestrator = WorkflowOrchestrator(
                 workflow_id=workflow_id,
                 repository_id=repository_id,
@@ -33,12 +46,20 @@ async def _run_workflow_background(workflow_id: str, repository_id: str, user_re
             await orchestrator.execute()
         except Exception as e:
             logger.exception(f"Background workflow {workflow_id} failed: {e}")
+            await session.rollback()
+            workflow = await session.get(WorkflowModel, workflow_id)
+            if workflow:
+                workflow.status = StatusEnum.FAILED.value
+                workflow.report = {"error": "Workflow failed unexpectedly. Check server logs."}
+                workflow.completed_at = datetime.now(timezone.utc)
+                await session.commit()
 
 
 @router.post("", response_model=WorkflowCreateResponse, status_code=201)
 async def create_workflow(
     request: WorkflowCreateRequest,
     background_tasks: BackgroundTasks,
+    http_request: Request,
     session: AsyncSession = Depends(get_session),
 ):
     repo = await session.get(RepositoryModel, request.repository_id)
@@ -63,6 +84,7 @@ async def create_workflow(
         request.request,
         request.max_steps or 50,
         request.timeout_seconds or 300,
+        getattr(http_request.state, "auth_user_id", None),
     )
 
     return WorkflowCreateResponse(

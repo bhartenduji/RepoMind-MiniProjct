@@ -245,21 +245,51 @@ async def index_repository(
     session.add(job)
     await session.commit()
     await session.refresh(job)
-    background_tasks.add_task(_run_indexing, repository_id, job.id, request.app.state.repository_index_lock)
+    background_tasks.add_task(
+        _run_indexing, repository_id, job.id, request.app.state.repository_index_lock,
+        getattr(request.state, "auth_user_id", None),
+    )
     logger.info(f"Indexing queued for repository {repository_id} (job={job.id})")
     return JobResponse(job_id=job.id, status=StatusEnum.PENDING,
                        created_at=job.created_at, progress=job.progress)
-async def _run_indexing(repository_id: str, job_id: str, lock: asyncio.Lock):
+async def _run_indexing(repository_id: str, job_id: str, lock: asyncio.Lock, actor_id: str | None = None):
     """Background task for repository indexing."""
     from app.db.engine import get_session_factory
     from app.ingestion.pipeline import IngestionPipeline
     factory = get_session_factory()
     async with lock, factory() as session:
         try:
+            if get_settings().auth_required:
+                from app.api.v1.team_access import repository_permission
+
+                permission = await repository_permission(session, actor_id or "", repository_id)
+                if permission not in {"owner", "editor"}:
+                    job = await session.get(JobModel, job_id)
+                    repo = await session.get(RepositoryModel, repository_id)
+                    if job:
+                        job.status = StatusEnum.BLOCKED.value
+                        job.error = "Repository access changed before indexing started."
+                        job.completed_at = datetime.now(timezone.utc)
+                    if repo and repo.status == RepositoryStatus.INDEXING.value:
+                        repo.status = (RepositoryStatus.STALE.value if repo.last_indexed_commit
+                                       else RepositoryStatus.REGISTERED.value)
+                    await session.commit()
+                    return
             pipeline = IngestionPipeline(repository_id=repository_id, session=session)
             await pipeline.run(job_id=job_id)
         except Exception as e:
             logger.exception(f"Unhandled indexing pipeline error for repo {repository_id}: {e}")
+            await session.rollback()
+            job = await session.get(JobModel, job_id)
+            repo = await session.get(RepositoryModel, repository_id)
+            if job:
+                job.status = StatusEnum.FAILED.value
+                job.error = "Indexing failed unexpectedly. Check server logs."
+                job.completed_at = datetime.now(timezone.utc)
+            if repo and repo.status == RepositoryStatus.INDEXING.value:
+                repo.status = (RepositoryStatus.STALE.value if repo.last_indexed_commit
+                               else RepositoryStatus.INDEX_FAILED.value)
+            await session.commit()
 
 
 @router.get("/{repository_id}/status", response_model=dict)

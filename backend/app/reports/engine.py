@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.logging import get_logger
-from app.db.models import RepositoryModel, FileModel, SymbolModel
+from app.db.models import RepositoryModel, FileModel, SymbolModel, JobModel
 from app.parsers.database_schema import DatabaseSchemaExtractor
 from app.parsers.api_routes import ApiRouteExtractor
 from app.parsers.config_extractor import ConfigExtractor
@@ -47,6 +47,14 @@ class ComprehensiveReportGenerator:
         repo = await self.session.get(RepositoryModel, repository_id)
         if not repo:
             raise ValueError(f"Repository not found: {repository_id}")
+
+        latest_index = (await self.session.execute(
+            select(JobModel)
+            .where(JobModel.repository_id == repository_id, JobModel.job_type == "indexing", JobModel.status == "completed")
+            .order_by(JobModel.completed_at.desc())
+            .limit(1)
+        )).scalar_one_or_none()
+        indexed_at = latest_index.completed_at.isoformat() if latest_index and latest_index.completed_at else None
 
         # 1. Fetch files and symbols from database
         files_res = await self.session.execute(
@@ -171,7 +179,7 @@ class ComprehensiveReportGenerator:
         exec_summary = ExecutiveSummary(
             repository_name=repo.name,
             repository_id=repo.id,
-            snapshot_date=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            snapshot_date=indexed_at or "Index completion time unavailable",
             project_purpose=repo.description or "Not provided in repository metadata.",
             primary_language=primary_lang.capitalize(),
             technologies=sorted(lang_dist) or ["Unknown"],
@@ -316,6 +324,9 @@ class ComprehensiveReportGenerator:
         return ComprehensiveRepositoryReport(
             repository_id=repo.id,
             repository_name=repo.name,
+            indexed_commit=repo.last_indexed_commit,
+            index_status=repo.status,
+            indexed_at=indexed_at,
             executive_summary=exec_summary,
             inventory=inventory_sec,
             architecture=arch_sec,
@@ -351,6 +362,7 @@ class ComprehensiveReportGenerator:
         md = []
         md.append(f"# RepoMind Comprehensive Technical Report: {report.repository_name}")
         md.append(f"**Generated:** {report.generated_at} | **Repository ID:** `{report.repository_id}` | **Health Score:** `{s.overall_health_score}/100`")
+        md.append(f"**Index status:** {report.index_status} | **Indexed commit:** `{report.indexed_commit or 'unavailable'}` | **Index completed:** {report.indexed_at or 'unavailable'}")
         md.append("\n---\n")
 
         # A. Executive Summary

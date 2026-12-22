@@ -124,6 +124,9 @@ class ComprehensiveRepositoryReport(BaseModel):
     repository_id: str
     repository_name: str
     generated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    indexed_commit: Optional[str] = None
+    index_status: str = "unknown"
+    indexed_at: Optional[str] = None
     executive_summary: ExecutiveSummary
     inventory: RepositoryInventory
     architecture: ArchitectureSection

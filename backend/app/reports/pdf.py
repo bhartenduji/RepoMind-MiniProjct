@@ -45,7 +45,9 @@ def render_report_pdf(report: "ComprehensiveRepositoryReport") -> bytes:
 
     paragraph("RepoMind  /  Repository brief", 11, True, "#075c5a")
     paragraph(report.repository_name, 22, True, limit=64)
-    paragraph("Snapshot: " + summary.snapshot_date, 9)
+    paragraph("Report generated: " + report.generated_at, 9)
+    paragraph("Index status: " + report.index_status + "  |  Indexed commit: " + (report.indexed_commit or "unavailable"), 9)
+    paragraph("Index completed: " + (report.indexed_at or "unavailable"), 9)
     paragraph(summary.project_purpose, limit=210)
 
     heading("Repository at a glance")

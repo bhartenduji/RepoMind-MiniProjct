@@ -147,12 +147,18 @@ class Item(Base):
         assert "code_quality" in report_data
         assert "roadmap" in report_data
         assert "limitations" in report_data
+        assert report_data["index_status"] == "registered"
+        assert report_data["indexed_commit"] is None
+        assert report_data["indexed_at"] is None
+        assert report_data["generated_at"]
 
         # 2. Test Markdown export endpoint
         md_res = await client.get(f"/api/v1/repositories/{repo_id}/report/markdown")
         assert md_res.status_code == 200
         assert "# RepoMind Comprehensive Technical Report" in md_res.text
         assert "## A. Executive Summary" in md_res.text
+        assert "**Index status:** registered" in md_res.text
+        assert "**Indexed commit:** `unavailable`" in md_res.text
         assert "## F. Database Schemas & Entity-Relationship (ER) Diagram" in md_res.text
 
         # 3. Test HTML export endpoint
