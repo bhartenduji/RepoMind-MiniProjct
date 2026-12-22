@@ -28,6 +28,10 @@ from app.core.config import Environment, Settings, get_settings
 from app.core.logging import get_logger
 from app.db.auth_models import AuthSession, AuthUser, EmailChallenge, RoleDecision
 from app.db.engine import get_session
+from app.api.v1.auth_rate_limit import (
+    check_code_requests, check_login_attempts, clear_login_attempts,
+    record_code_request, record_failed_login,
+)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 logger = get_logger("auth")
@@ -129,11 +133,12 @@ def _is_local_origin(settings: Settings) -> bool:
 
 def _providers(settings: Settings) -> dict[str, bool]:
     ready = len(settings.auth_secret or "") >= 32 and _valid_origin(settings)
+    otp_ready = bool(ready and settings.smtp_host and settings.smtp_from)
     return {
         "google": bool(ready and settings.google_client_id and settings.google_client_secret),
         "github": bool(ready and settings.github_client_id and settings.github_client_secret),
-        "email": ready,
-        "email_otp": bool(ready and settings.smtp_host and settings.smtp_from),
+        "email": bool(ready and (settings.environment != Environment.PRODUCTION or otp_ready)),
+        "email_otp": otp_ready,
     }
 
 
@@ -851,9 +856,12 @@ async def email_login(
     if not _valid_email(email):
         raise HTTPException(422, "Enter a valid personal or work email address.")
 
+    limit_key = _signature(settings, f"password-login:{email}")
+    await check_login_attempts(session, limit_key)
     user = await _find_user(session, email)
     valid_pw = _verify_password(payload.password, user.password_hash if user else None)
     if not user or not valid_pw or not _allowed(settings, email) or not user.is_active:
+        await record_failed_login(session, limit_key)
         if user and not user.password_hash and valid_pw is False:
             raise HTTPException(
                 401,
@@ -869,6 +877,7 @@ async def email_login(
     user.last_login_at = int(time.time())
     await session.commit()
     await _issue_session(response, request, session, settings, email, "email")
+    await clear_login_attempts(session, limit_key)
     return {"user": _user_payload(email, "email", user)}
 
 
@@ -886,8 +895,11 @@ async def email_login_verify(
     email = payload.email.strip().casefold()
     if not _valid_email(email):
         raise HTTPException(422, "Enter a valid email address.")
+    limit_key = _signature(settings, f"password-login:{email}")
+    await check_login_attempts(session, limit_key)
     user = await _find_user(session, email)
     if not user or not _verify_password(payload.password, user.password_hash) or not user.is_active or not _allowed(settings, email):
+        await record_failed_login(session, limit_key)
         raise HTTPException(401, "Invalid email or password.")
     now = int(time.time())
     consumed = await session.execute(delete(EmailChallenge).where(
@@ -907,6 +919,7 @@ async def email_login_verify(
     user.last_login_at = now
     await session.commit()
     await _issue_session(response, request, session, settings, email, "email")
+    await clear_login_attempts(session, limit_key)
     return {"user": _user_payload(email, "email", user)}
 
 
@@ -947,6 +960,11 @@ async def email_start(payload: EmailInput, request: Request, session: AsyncSessi
 
 async def _start_email_challenge(settings: Settings, session: AsyncSession, email: str) -> None:
     now = int(time.time())
+    existing = await session.get(EmailChallenge, email)
+    if existing and existing.sent_at > now - 60:
+        return
+    limit_key = _signature(settings, f"email-code:{email}")
+    await check_code_requests(session, limit_key)
     code = f"{secrets.randbelow(100_000_000):08d}"
     values = {
         "code_hash": _signature(settings, f"{email}:{code}"),
@@ -954,7 +972,6 @@ async def _start_email_challenge(settings: Settings, session: AsyncSession, emai
         "sent_at": now,
         "attempts": 0,
     }
-    existing = await session.get(EmailChallenge, email)
     if existing:
         changed = await session.execute(
             update(EmailChallenge)
@@ -970,6 +987,7 @@ async def _start_email_challenge(settings: Settings, session: AsyncSession, emai
     except IntegrityError:
         await session.rollback()
         return
+    await record_code_request(session, limit_key)
     try:
         await asyncio.to_thread(_send_code, settings, email, code)
     except (OSError, smtplib.SMTPException):

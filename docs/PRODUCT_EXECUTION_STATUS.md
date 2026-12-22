@@ -16,6 +16,7 @@
 - Team Lead membership now requires an Admin-approved Team Lead or Admin account role. Demoting that account role immediately removes team management and proposal decision authority, even if its team membership row remains.
 - Git clone failures now give actionable access, missing repository, missing branch, and network guidance in the indexing job. Raw Git diagnostics are not returned to the workspace.
 - Hosted password sign-in now sends an email code only after a correct password and issues a session only after the code is verified. Password-based accounts cannot bypass that flow through passwordless email verification. Local development without SMTP keeps its existing direct password flow; production requires SMTP for password sign-in.
+- Database-backed per-address limits now block password sign-in after five failures in 15 minutes and cap email code sends at six per hour, in addition to the existing 60-second resend delay. Keys are HMAC hashes of email addresses; the counters work across API workers using the same database.
 
 ## Deployment status (2026-12-22)
 

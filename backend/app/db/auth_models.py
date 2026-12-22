@@ -50,6 +50,14 @@ class EmailChallenge(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class AuthRateLimit(Base):
+    __tablename__ = "auth_rate_limits"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_start: Mapped[int] = mapped_column(Integer, index=True)
+    attempts: Mapped[int] = mapped_column(Integer)
+
+
 class Team(Base):
     __tablename__ = "auth_teams"
 
