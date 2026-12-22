@@ -351,7 +351,7 @@ html.light:not(:has(body.rm-landing-active)) .rm-sign-in .rm-oauth-soon-tag {
 }
 
 .rm-sign-in form label {
-  display: flex;
+  display: grid;
   gap: 6px;
   align-items: center;
   color: var(--auth-muted);
@@ -380,6 +380,12 @@ html.light:not(:has(body.rm-landing-active)) .rm-sign-in .rm-oauth-soon-tag {
 }
 
 .rm-pw-toggle {
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  line-height: 1;
   position: absolute;
   right: 10px;
   top: 50%;

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     auth_origin: str = "http://localhost:5173"
     auth_secret: Optional[str] = None
     auth_allowed_emails: str = ""
+    auth_open_registration: bool = False
     auth_github_public: bool = False
     auth_bootstrap_admin_id: str = ""
     google_client_id: Optional[str] = None

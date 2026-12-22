@@ -50,6 +50,7 @@ class VerifyInput(EmailInput):
 
 class EmailRegisterInput(EmailInput):
     password: str = Field(min_length=8, max_length=128)
+    code: str | None = Field(default=None, pattern=r"^[0-9]{8}$")
     name: str | None = Field(default=None, max_length=120)
     # New accounts can never self-assign elevated privileges.  Team Lead access
     # must be requested and approved by an existing workspace administrator.
@@ -134,6 +135,8 @@ def _providers(settings: Settings) -> dict[str, bool]:
 
 def _allowed(settings: Settings, email: str, provider: str | None = None) -> bool:
     if provider == "github" and settings.auth_github_public:
+        return True
+    if settings.auth_open_registration and provider in (None, "email"):
         return True
     permitted = {value.strip().casefold() for value in settings.auth_allowed_emails.split(",") if value.strip()}
     return email.casefold() in permitted if permitted else not settings.auth_github_public
@@ -798,8 +801,23 @@ async def email_register(
         raise HTTPException(422, "Enter a valid personal or work email address.")
     if not _allowed(settings, email):
         raise HTTPException(403, "This email domain or address is not permitted on this workspace.")
-    if settings.auth_required and settings.auth_allowed_emails.strip():
+    if settings.auth_required and settings.auth_allowed_emails.strip() and not settings.auth_open_registration:
         raise HTTPException(403, "Use GitHub, Google, or an email code to verify an allowlisted address.")
+
+    if settings.auth_open_registration:
+        if not _providers(settings)["email_otp"]:
+            raise HTTPException(503, "Email verification must be configured before public registration.")
+        if not payload.code:
+            raise HTTPException(400, "Request an email code before creating an account.")
+        challenge = await session.get(EmailChallenge, email)
+        now = int(time.time())
+        if (not challenge or challenge.expires <= now or challenge.attempts >= 5
+                or not hmac.compare_digest(challenge.code_hash, _signature(settings, f"{email}:{payload.code}"))):
+            if challenge and challenge.expires > now and challenge.attempts < 5:
+                challenge.attempts += 1
+                await session.commit()
+            raise HTTPException(400, "Invalid or expired code. Request a new code and try again.")
+        await session.delete(challenge)
 
     clean_name = (payload.name or "").strip()[:120] or _display_name_from_email(email)
     user = await _upsert_user(

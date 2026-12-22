@@ -4,6 +4,8 @@ import {
   ArrowRight,
   GitBranch,
   Github,
+  Eye,
+  EyeOff,
   X,
 } from 'lucide-react';
 
@@ -86,14 +88,15 @@ export function SignIn({
   onEnterWorkspace: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<'login' | 'register' | 'email/start' | 'email/verify'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'register/verify' | 'email/start' | 'email/verify'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState('');
   const [requestedRole, setRequestedRole] = useState<WorkspaceRole>('developer');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const passwordMode = mode === 'login' || mode === 'register';
+  const passwordMode = mode === 'login' || mode === 'register' || mode === 'register/verify';
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -106,9 +109,14 @@ export function SignIn({
     setBusy(true);
     setError('');
     try {
-      const payload = mode === 'register' ? { email, password, requested_role: requestedRole }
+      if (mode === 'register') {
+        await submitAuth('email/start', { email });
+        setMode('register/verify');
+        return;
+      }
+      const payload = mode === 'register/verify' ? { email, password, code, requested_role: requestedRole }
         : passwordMode ? { email, password } : mode === 'email/verify' ? { email, code } : { email };
-      await submitAuth(mode, payload);
+      await submitAuth(mode === 'register/verify' ? 'register' : mode, payload);
       if (mode === 'email/start') {
         setMode('email/verify');
       } else {
@@ -155,8 +163,8 @@ export function SignIn({
         </aside>
 
         <div className="rm-sign-in-form">
-          <h2 id="rm-sign-in-heading">{status?.user ? 'Your account' : 'Welcome back'}</h2>
-          {!status?.user && <p className="rm-sign-in-subtitle">Sign in securely to continue to your engineering workspace.</p>}
+          <h2 id="rm-sign-in-heading">{status?.user ? 'Your account' : mode.startsWith('register') ? 'Create your account' : 'Welcome back'}</h2>
+          {!status?.user && <p className="rm-sign-in-subtitle">{mode.startsWith('register') ? 'Join the workspace with a verified email address.' : 'Sign in securely to continue to your engineering workspace.'}</p>}
           {!status ? <p role="status">Checking sign-in availability…</p> : status.user ? (
             <p>{status.user.email}</p>
           ) : <>
@@ -176,23 +184,29 @@ export function SignIn({
               <a href="https://github.com/settings/developers" target="_blank" rel="noreferrer">Open GitHub developer settings</a>
             </details>}
             {status.providers.email && <form onSubmit={submit}>
-              <label>Email<input type="email" autoComplete="email" required value={email} readOnly={mode === 'email/verify'}
+              <label>Email<input type="email" autoComplete="email" required value={email} readOnly={mode === 'email/verify' || mode === 'register/verify'}
                 onChange={event => setEmail(event.target.value)} /></label>
-              {passwordMode && <label>Password<input type="password"
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required
-                minLength={mode === 'register' ? 8 : 1} maxLength={128}
-                value={password} onChange={event => setPassword(event.target.value)} /></label>}
-              {mode === 'register' && <label>Workspace role
+              {passwordMode && <label>Password<div className="rm-pw-wrap">
+                <input type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode.startsWith('register') ? 'new-password' : 'current-password'} required
+                  minLength={mode.startsWith('register') ? 8 : 1} maxLength={128}
+                  value={password} onChange={event => setPassword(event.target.value)} />
+                <button type="button" className="rm-pw-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword(value => !value)}>
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div></label>}
+              {mode.startsWith('register') && <label>Workspace role
                 <select value={requestedRole} onChange={event => setRequestedRole(event.target.value as WorkspaceRole)}>
-                  {Object.entries(workspaceRoleLabels).map(([value, label]) =>
+                  {Object.entries(workspaceRoleLabels).filter(([value]) => value !== 'admin').map(([value, label]) =>
                     <option key={value} value={value}>{label}</option>)}
                 </select>
                 <small>Team Lead and Admin access require approval. Your account starts as Developer.</small>
               </label>}
-              {mode === 'email/verify' && <label>Code sent to your email<input inputMode="numeric" autoComplete="one-time-code"
+              {(mode === 'email/verify' || mode === 'register/verify') && <label>Code sent to your email<input inputMode="numeric" autoComplete="one-time-code"
                 pattern="[0-9]{8}" required value={code} onChange={event => setCode(event.target.value)} /></label>}
               <button className="rm-sign-in-primary" disabled={busy}>{busy ? 'Please wait…' :
-                mode === 'register' ? 'Create account' : mode === 'login' ? 'Sign in' : mode === 'email/start' ? 'Email me a code' : 'Verify code'}</button>
+                mode === 'register' ? 'Email me a verification code' : mode === 'register/verify' ? 'Verify and create account' : mode === 'login' ? 'Sign in' : mode === 'email/start' ? 'Email me a code' : 'Verify code'}</button>
               <div><button type="button" disabled={busy} className="rm-sign-in-secondary"
                 onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setPassword(''); setError(''); }}>
                 {mode === 'login' ? 'Create an account' : 'Use existing account'}</button>

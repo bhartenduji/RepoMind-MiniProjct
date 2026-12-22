@@ -46,6 +46,25 @@ def open_auth_settings(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_public_registration_requires_verified_email_code(open_auth_settings, client, monkeypatch):
+    monkeypatch.setenv("AUTH_OPEN_REGISTRATION", "true")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.org")
+    monkeypatch.setenv("SMTP_FROM", "RepoMind <no-reply@example.org>")
+    sent = {}
+    monkeypatch.setattr(auth, "_send_code", lambda settings, email, code: sent.setdefault(email, code))
+    email = "new-developer@example.net"
+    payload = {"email": email, "password": "verified-password-123"}
+    register = f"{PREFIX}/auth/register"
+    assert (await client.post(register, headers=ORIGIN, json=payload)).status_code == 400
+    assert (await client.post(f"{PREFIX}/auth/email/start", headers=ORIGIN, json={"email": email})).status_code == 200
+    assert (await client.post(register, headers=ORIGIN, json={**payload, "code": "00000000"})).status_code == 400
+    good = await client.post(register, headers=ORIGIN, json={**payload, "code": sent[email]})
+    assert good.status_code == 200
+    assert good.json()["user"]["role"] == "developer"
+    assert (await client.post(register, headers=ORIGIN, json={**payload, "code": sent[email]})).status_code != 200
+
+
+@pytest.mark.asyncio
 async def test_email_sign_in_and_server_side_logout(auth_settings, client, monkeypatch):
     sent = {}
     monkeypatch.setattr(auth, "_send_code", lambda settings, email, code: sent.setdefault(email, code))
