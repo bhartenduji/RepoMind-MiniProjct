@@ -244,11 +244,11 @@ export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }
               <div className="space-y-5">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div className="vercel-card p-4">
-                    <span className="text-[10px] uppercase font-semibold rm-muted block">Overall Health</span>
+                    <span className="text-[10px] uppercase font-semibold rm-muted block">Structural score</span>
                     <div className="text-2xl font-bold text-emerald-600 dark:text-workspace-success mt-1">
                       <span className="rm-gauge" style={{"--score":report.executive_summary.overall_health_score} as React.CSSProperties}><span>{report.executive_summary.overall_health_score == null ? 'Unavailable' : report.executive_summary.overall_health_score + '/100'}</span></span>
                     </div>
-                    <span className="text-[11px] rm-muted block">Composite index</span>
+                    <span className="text-[11px] rm-muted block" title="100 minus 12 per detected dependency cycle, 8 per layer violation, and 3 per hotspot. Not a security rating.">Rule-based architecture heuristic</span>
                   </div>
 
                   <div className="vercel-card p-4">

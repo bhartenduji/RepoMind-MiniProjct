@@ -249,7 +249,7 @@ async def analyze_architecture(
         structural_concerns=result_data.get("structural_concerns", []),
         levels=result_data.get("levels", []),
         recommendations=result_data.get("recommendations", []),
-        overall_health_score=result_data.get("overall_health_score", 85.0),
+        overall_health_score=result_data.get("overall_health_score"),
     )
 
 

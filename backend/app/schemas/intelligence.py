@@ -85,7 +85,7 @@ class ArchitectureAnalysisResponse(BaseModel):
     structural_concerns: list[dict[str, Any]] = []
     levels: list[dict[str, Any]] = []
     recommendations: list[dict[str, Any]] = []
-    overall_health_score: float = 85.0
+    overall_health_score: Optional[float] = None
 
 
 class RiskAnalysisRequest(BaseModel):

@@ -51,7 +51,7 @@ class ArchitectureAnalysisOutput(BaseModel):
     layer_violations: list[dict[str, Any]] = Field(default_factory=list)
     structural_concerns: list[ArchitecturalConcern] = Field(default_factory=list)
     recommendations: list[ArchitecturalRecommendation] = Field(default_factory=list)
-    overall_health_score: float = 85.0
+    overall_health_score: Optional[float] = None
 
 
 class ArchitectureAnalyzer:
@@ -304,9 +304,9 @@ class ArchitectureAnalyzer:
         # Generate Multi-Level Architecture Views from real repository components
         levels = self._generate_architecture_levels(graph, modules_info, repo_files or [], repo_symbols or [])
 
-        # Compute overall health score (out of 100)
+        # Transparent structural heuristic. No graph means no defensible score.
         penalty = (len(circular_dependencies) * 12) + (len(layer_violations) * 8) + (len(hotspots) * 3)
-        health_score = max(40.0, min(98.0, round(100.0 - penalty, 1)))
+        health_score = max(0.0, min(100.0, round(100.0 - penalty, 1))) if graph is not None and len(graph.nodes) else None
 
         evidence = [
             {"module_count": len(modules_info)},
@@ -314,6 +314,7 @@ class ArchitectureAnalyzer:
             {"hotspot_count": len(hotspots)},
             {"violations_count": len(layer_violations)},
             {"health_score": health_score},
+            {"score_method": "Structural heuristic: 100 - 12 per detected cycle - 8 per layer violation - 3 per hotspot; clamped to 0..100. Not a model evaluation."},
         ]
 
         result_payload = {
@@ -332,7 +333,7 @@ class ArchitectureAnalyzer:
             model_name="architecture_intelligence",
             model_version="0.2.0-multilevel-evidence",
             status="success",
-            confidence=0.96,
+            confidence=None,
             evidence=evidence,
             result=result_payload,
         )

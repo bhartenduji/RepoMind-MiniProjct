@@ -9,6 +9,7 @@
 - Reports now distinguish generation time from the indexed commit, index status, and index completion time. The demo repository records a completed indexing job.
 - The Add Repository dialog checks GitHub access, the selected or default branch, primary language, and reported repository size before registration. Direct API clients can still register without this optional preflight.
 - Team membership and repository share changes create audit events that team leads can inspect in the People workspace. Administrator role decisions already have their own decision history.
+- The architecture score is a disclosed structural heuristic: 12 points per detected dependency cycle, 8 per layer violation, and 3 per hotspot. It returns no score without graph evidence and does not claim model confidence.
 
 ## Deployment status (2026-12-22)
 

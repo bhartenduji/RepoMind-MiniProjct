@@ -361,7 +361,9 @@ class ComprehensiveReportGenerator:
 
         md = []
         md.append(f"# RepoMind Comprehensive Technical Report: {report.repository_name}")
-        md.append(f"**Generated:** {report.generated_at} | **Repository ID:** `{report.repository_id}` | **Health Score:** `{s.overall_health_score}/100`")
+        score = f"{s.overall_health_score}/100" if s.overall_health_score is not None else "unavailable"
+        md.append(f"**Generated:** {report.generated_at} | **Repository ID:** `{report.repository_id}` | **Structural score (heuristic):** `{score}`")
+        md.append("Structural score = 100 - 12 per detected dependency cycle - 8 per layer violation - 3 per hotspot, clamped to 0-100. It is not a model evaluation or security rating.")
         md.append(f"**Index status:** {report.index_status} | **Indexed commit:** `{report.indexed_commit or 'unavailable'}` | **Index completed:** {report.indexed_at or 'unavailable'}")
         md.append("\n---\n")
 

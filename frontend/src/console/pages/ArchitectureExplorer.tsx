@@ -313,7 +313,7 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
         <div className="flex items-center space-x-3">
           {intelData && (
             <div className="flex items-center space-x-2 px-3 py-1 rm-panel rounded-full border border-[var(--line)] text-xs font-mono shadow-sm">
-              <span className="rm-muted">Health Index:</span>
+              <span className="rm-muted" title="Structural heuristic: 100 minus 12 per detected cycle, 8 per layer violation, and 3 per hotspot. Not a security rating.">Structural score:</span>
               <strong className="rm-accent font-bold">{intelData.overall_health_score == null ? 'Unavailable' : intelData.overall_health_score + '/100'}</strong>
             </div>
           )}
