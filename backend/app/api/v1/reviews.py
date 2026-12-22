@@ -207,7 +207,8 @@ async def _record_proposal_decision(proposal_id: str, req: ApprovalActionRequest
                     TeamMember.role == "team_lead",
                 ).limit(1)
             )
-            if not lead_share:
+            approved_lead = actor.role in {"team_lead", "admin"} or actor.id == settings.auth_bootstrap_admin_id
+            if not lead_share or not approved_lead:
                 raise HTTPException(
                     status_code=403,
                     detail="Only the repository owner or a team lead with edit access can decide a proposal.",

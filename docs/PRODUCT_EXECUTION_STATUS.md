@@ -13,6 +13,7 @@
 - Repository Explorer displays the current indexing stage, percentage, and recorded failure reason. It polls only the lightweight status endpoint during indexing, then refreshes the file inventory when indexing finishes.
 - Patch Intelligence can import a real GitHub pull request diff by number for the selected repository. The server applies repository read permissions, uses its stored GitHub token for private repositories, and caps imports at 1 MB before analysis.
 - Change proposal decisions now require the repository owner or a team lead on a team with edit access. Proposals record the creating user ID and the deciding user ID alongside the decision; ordinary repository editors cannot self-approve through the API.
+- Team Lead membership now requires an Admin-approved Team Lead or Admin account role. Demoting that account role immediately removes team management and proposal decision authority, even if its team membership row remains.
 
 ## Deployment status (2026-12-22)
 

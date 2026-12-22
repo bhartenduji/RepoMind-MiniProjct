@@ -58,6 +58,8 @@ async def test_team_shares_enforce_owner_editor_viewer_and_revocation(open_auth_
                                  json={"email": f"{name}@example.org", "role": "developer"})
         assert added.status_code == 200
     assert (await client.put(f"{BASE}/teams/{team_id}/members", headers=HEADERS,
+                             json={"email": "owner@example.org", "role": "team_lead"})).status_code == 403
+    assert (await client.put(f"{BASE}/teams/{team_id}/members", headers=HEADERS,
                              json={"email": "lead@example.org", "role": "developer"})).status_code == 409
 
     as_user("owner")
@@ -121,6 +123,11 @@ async def test_team_shares_enforce_owner_editor_viewer_and_revocation(open_auth_
     assert "member_upserted" in actions
     assert "repository_shared" in actions
     assert "repository_unshared" in actions
+    as_user("admin")
+    assert (await client.post(f"{BASE}/auth/access/users/{ids['lead']}/role", headers=HEADERS,
+                              json={"role": "developer"})).status_code == 200
+    as_user("lead")
+    assert (await client.get(f"{BASE}/teams/{team_id}/audit")).status_code == 403
     as_user("admin")
     assert (await client.get(f"{BASE}/repositories/{repo_id}")).status_code == 404
     assert (await client.get(f"{BASE}/teams")).json()[0]["id"] == team_id

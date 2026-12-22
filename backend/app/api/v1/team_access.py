@@ -89,7 +89,12 @@ async def _team_manager(session: AsyncSession, actor: str, team_id: str) -> Team
     member = await session.scalar(select(TeamMember).where(
         TeamMember.team_id == team_id, TeamMember.user_id == actor,
     ))
-    if not member or member.role != "team_lead":
+    user = await session.get(AuthUser, actor)
+    approved_role = user and (
+        user.role in {"team_lead", "admin"}
+        or user.id == get_settings().auth_bootstrap_admin_id
+    )
+    if not member or member.role != "team_lead" or not approved_role:
         raise HTTPException(403, "Team Lead access is required for this team.")
     return team
 
@@ -179,6 +184,11 @@ async def upsert_member(team_id: str, payload: MemberInput, request: Request,
     user = await session.scalar(select(AuthUser).where(AuthUser.email == payload.email.strip().casefold()))
     if not user:
         raise HTTPException(404, "This person must register before joining a team.")
+    if payload.role == "team_lead" and not (
+        user.role in {"team_lead", "admin"}
+        or user.id == get_settings().auth_bootstrap_admin_id
+    ):
+        raise HTTPException(403, "Admin approval is required before assigning Team Lead membership.")
     member = await session.scalar(select(TeamMember).where(
         TeamMember.team_id == team_id, TeamMember.user_id == user.id))
     team = await session.get(Team, team_id)
