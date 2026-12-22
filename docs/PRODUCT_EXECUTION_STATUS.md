@@ -15,6 +15,7 @@
 - Change proposal decisions now require the repository owner or a team lead on a team with edit access. Proposals record the creating user ID and the deciding user ID alongside the decision; ordinary repository editors cannot self-approve through the API.
 - Team Lead membership now requires an Admin-approved Team Lead or Admin account role. Demoting that account role immediately removes team management and proposal decision authority, even if its team membership row remains.
 - Git clone failures now give actionable access, missing repository, missing branch, and network guidance in the indexing job. Raw Git diagnostics are not returned to the workspace.
+- Hosted password sign-in now sends an email code only after a correct password and issues a session only after the code is verified. Password-based accounts cannot bypass that flow through passwordless email verification. Local development without SMTP keeps its existing direct password flow; production requires SMTP for password sign-in.
 
 ## Deployment status (2026-12-22)
 

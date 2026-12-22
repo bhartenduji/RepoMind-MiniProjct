@@ -94,6 +94,44 @@ async def test_email_sign_in_and_server_side_logout(auth_settings, client, monke
 
 
 @pytest.mark.asyncio
+async def test_production_password_login_requires_fresh_email_code(auth_settings, client, monkeypatch):
+    monkeypatch.setenv('ENVIRONMENT', 'production')
+    monkeypatch.setenv('AUTH_ALLOWED_EMAILS', '')
+    sent = {}
+    monkeypatch.setattr(auth, '_send_code', lambda settings, email, code: sent.__setitem__(email, code))
+    email = 'person@example.org'
+    password = 'strong-password-123'
+    register = await client.post(f'{PREFIX}/auth/register', headers=ORIGIN,
+                                 json={'email': email, 'password': password})
+    assert register.status_code == 200
+    assert (await client.post(f'{PREFIX}/auth/logout', headers=ORIGIN)).status_code == 200
+
+    login = f'{PREFIX}/auth/login'
+    verify = f'{PREFIX}/auth/login/verify'
+    wrong = await client.post(login, headers=ORIGIN, json={'email': email, 'password': 'wrong'})
+    assert wrong.status_code == 401
+    assert sent == {}
+    pending = await client.post(login, headers=ORIGIN, json={'email': email, 'password': password})
+    assert pending.status_code == 200 and pending.json() == {'code_required': True}
+    assert client.cookies.get(auth.SESSION_COOKIE) is None
+    assert (await client.get(f'{PREFIX}/repositories')).status_code == 401
+    code = sent[email]
+    assert (await client.post(verify, headers=ORIGIN,
+                              json={'email': email, 'password': password, 'code': '00000000'})).status_code == 400
+    assert (await client.post(verify, headers=ORIGIN,
+                              json={'email': email, 'password': 'wrong', 'code': code})).status_code == 401
+    completed = await client.post(verify, headers=ORIGIN,
+                                  json={'email': email, 'password': password, 'code': code})
+    assert completed.status_code == 200
+    assert completed.json()['user']['email'] == email
+    assert (await client.get(f'{PREFIX}/repositories')).status_code == 200
+    assert (await client.post(verify, headers=ORIGIN,
+                              json={'email': email, 'password': password, 'code': code})).status_code == 400
+    assert (await client.post(f'{PREFIX}/auth/email/verify', headers=ORIGIN,
+                              json={'email': email, 'code': code})).status_code == 409
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("provider", ["google", "github"])
 async def test_oauth_provider_state_and_session(auth_settings, client, monkeypatch, provider):
     exchanges = []

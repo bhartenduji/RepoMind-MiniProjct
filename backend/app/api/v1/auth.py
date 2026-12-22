@@ -24,7 +24,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings, get_settings
+from app.core.config import Environment, Settings, get_settings
 from app.core.logging import get_logger
 from app.db.auth_models import AuthSession, AuthUser, EmailChallenge, RoleDecision
 from app.db.engine import get_session
@@ -79,6 +79,10 @@ class ProfileUpdateInput(BaseModel):
 
 class EmailLoginInput(EmailInput):
     password: str = Field(min_length=1, max_length=128)
+
+
+class EmailLoginVerifyInput(EmailLoginInput):
+    code: str = Field(pattern=r"^[0-9]{8}$")
 
 
 class ProviderConfigInput(BaseModel):
@@ -857,7 +861,50 @@ async def email_login(
             )
         raise HTTPException(401, "Invalid email or password.")
 
+    if settings.environment == Environment.PRODUCTION or settings.auth_open_registration:
+        if not _providers(settings)["email_otp"]:
+            raise HTTPException(503, "Email OTP must be configured before password sign-in.")
+        await _start_email_challenge(settings, session, email)
+        return {"code_required": True}
     user.last_login_at = int(time.time())
+    await session.commit()
+    await _issue_session(response, request, session, settings, email, "email")
+    return {"user": _user_payload(email, "email", user)}
+
+
+@router.post("/login/verify")
+async def email_login_verify(
+    payload: EmailLoginVerifyInput,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+):
+    settings = get_settings()
+    _same_origin(request, settings)
+    if not _providers(settings)["email_otp"]:
+        raise HTTPException(503, "Email OTP sign-in is not configured.")
+    email = payload.email.strip().casefold()
+    if not _valid_email(email):
+        raise HTTPException(422, "Enter a valid email address.")
+    user = await _find_user(session, email)
+    if not user or not _verify_password(payload.password, user.password_hash) or not user.is_active or not _allowed(settings, email):
+        raise HTTPException(401, "Invalid email or password.")
+    now = int(time.time())
+    consumed = await session.execute(delete(EmailChallenge).where(
+        EmailChallenge.email == email,
+        EmailChallenge.expires > now,
+        EmailChallenge.attempts < 5,
+        EmailChallenge.code_hash == _signature(settings, f"{email}:{payload.code}"),
+    ))
+    if consumed.rowcount != 1:
+        await session.execute(update(EmailChallenge).where(
+            EmailChallenge.email == email,
+            EmailChallenge.expires > now,
+            EmailChallenge.attempts < 5,
+        ).values(attempts=EmailChallenge.attempts + 1))
+        await session.commit()
+        raise HTTPException(400, "Invalid or expired code. Request a new code and try again.")
+    user.last_login_at = now
     await session.commit()
     await _issue_session(response, request, session, settings, email, "email")
     return {"user": _user_payload(email, "email", user)}
@@ -894,6 +941,11 @@ async def email_start(payload: EmailInput, request: Request, session: AsyncSessi
         raise HTTPException(422, "Enter a valid email address.")
     if not _allowed(settings, email):
         return {"accepted": True}
+    await _start_email_challenge(settings, session, email)
+    return {"accepted": True}
+
+
+async def _start_email_challenge(settings: Settings, session: AsyncSession, email: str) -> None:
     now = int(time.time())
     code = f"{secrets.randbelow(100_000_000):08d}"
     values = {
@@ -910,14 +962,14 @@ async def email_start(payload: EmailInput, request: Request, session: AsyncSessi
             .values(**values)
         )
         if not changed.rowcount:
-            return {"accepted": True}
+            return
     else:
         session.add(EmailChallenge(email=email, **values))
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        return {"accepted": True}
+        return
     try:
         await asyncio.to_thread(_send_code, settings, email, code)
     except (OSError, smtplib.SMTPException):
@@ -928,7 +980,6 @@ async def email_start(payload: EmailInput, request: Request, session: AsyncSessi
         )
         await session.commit()
         raise HTTPException(503, "The email service could not send a sign-in code.")
-    return {"accepted": True}
 
 
 @router.post("/email/verify")
@@ -949,6 +1000,9 @@ async def email_verify(
         EmailChallenge.attempts < 5,
     )
     if _valid_email(email) and _allowed(settings, email):
+        existing_user = await _find_user(session, email)
+        if existing_user and existing_user.password_hash:
+            raise HTTPException(409, "This account uses a password. Sign in with password and email code.")
         consumed = await session.execute(
             delete(EmailChallenge).where(
                 *active, EmailChallenge.code_hash == _signature(settings, f"{email}:{payload.code}")

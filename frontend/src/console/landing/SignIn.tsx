@@ -88,7 +88,7 @@ export function SignIn({
   onEnterWorkspace: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<'login' | 'register' | 'register/verify' | 'email/start' | 'email/verify'>('login');
+  const [mode, setMode] = useState<'login' | 'login/verify' | 'register' | 'register/verify' | 'email/start' | 'email/verify'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,7 +96,7 @@ export function SignIn({
   const [requestedRole, setRequestedRole] = useState<WorkspaceRole>('developer');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const passwordMode = mode === 'login' || mode === 'register' || mode === 'register/verify';
+  const passwordMode = mode === 'login' || mode === 'login/verify' || mode === 'register' || mode === 'register/verify';
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -115,10 +115,14 @@ export function SignIn({
         return;
       }
       const payload = mode === 'register/verify' ? { email, password, code, requested_role: requestedRole }
+        : mode === 'login/verify' ? { email, password, code }
         : passwordMode ? { email, password } : mode === 'email/verify' ? { email, code } : { email };
-      await submitAuth(mode === 'register/verify' ? 'register' : mode, payload);
+      const result = await submitAuth(mode === 'register/verify' ? 'register' : mode, payload) as {code_required?: boolean};
       if (mode === 'email/start') {
         setMode('email/verify');
+      } else if (mode === 'login' && result.code_required) {
+        setCode('');
+        setMode('login/verify');
       } else {
         const refreshed = await loadAuth();
         if (!refreshed.user) throw new Error('Session could not be verified. Open the configured workspace address and try again.');
@@ -184,7 +188,7 @@ export function SignIn({
               <a href="https://github.com/settings/developers" target="_blank" rel="noreferrer">Open GitHub developer settings</a>
             </details>}
             {status.providers.email && <form onSubmit={submit}>
-              <label>Email<input type="email" autoComplete="email" required value={email} readOnly={mode === 'email/verify' || mode === 'register/verify'}
+              <label>Email<input type="email" autoComplete="email" required value={email} readOnly={mode === 'email/verify' || mode === 'register/verify' || mode === 'login/verify'}
                 onChange={event => setEmail(event.target.value)} /></label>
               {passwordMode && <label>Password<div className="rm-pw-wrap">
                 <input type={showPassword ? 'text' : 'password'}
@@ -203,10 +207,10 @@ export function SignIn({
                 </select>
                 <small>Team Lead and Admin access require approval. Your account starts as Developer.</small>
               </label>}
-              {(mode === 'email/verify' || mode === 'register/verify') && <label>Code sent to your email<input inputMode="numeric" autoComplete="one-time-code"
+              {(mode === 'email/verify' || mode === 'register/verify' || mode === 'login/verify') && <label>Code sent to your email<input inputMode="numeric" autoComplete="one-time-code"
                 pattern="[0-9]{8}" required value={code} onChange={event => setCode(event.target.value)} /></label>}
               <button className="rm-sign-in-primary" disabled={busy}>{busy ? 'Please wait…' :
-                mode === 'register' ? 'Email me a verification code' : mode === 'register/verify' ? 'Verify and create account' : mode === 'login' ? 'Sign in' : mode === 'email/start' ? 'Email me a code' : 'Verify code'}</button>
+                mode === 'register' ? 'Email me a verification code' : mode === 'register/verify' ? 'Verify and create account' : mode === 'login' ? 'Sign in' : mode === 'login/verify' ? 'Verify and sign in' : mode === 'email/start' ? 'Email me a code' : 'Verify code'}</button>
               <div><button type="button" disabled={busy} className="rm-sign-in-secondary"
                 onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setPassword(''); setError(''); }}>
                 {mode === 'login' ? 'Create an account' : 'Use existing account'}</button>
@@ -215,7 +219,7 @@ export function SignIn({
               </div>
             </form>}
             {!Object.values(status.providers).some(Boolean) && <p>Sign-in providers need configuration in this workspace.</p>}
-            {status.providers.email && <p className="rm-sign-in-helper">Password sign-in creates a 2-hour session. Use the email code option when you prefer a passwordless sign-in.</p>}
+            {status.providers.email && <p className="rm-sign-in-helper">Password sign-in requires an email code on the hosted workspace. Sessions expire after 2 hours.</p>}
           </>}
           {status && (!status.required || status.user) && <button type="button"
             className="rm-sign-in-local" onClick={onEnterWorkspace}>Enter Workspace <ArrowRight size={16} /></button>}
