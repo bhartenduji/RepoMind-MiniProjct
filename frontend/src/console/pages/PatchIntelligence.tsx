@@ -50,6 +50,29 @@ export const PatchIntelligence: React.FC<{ selectedRepoId?: string }> = ({ selec
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PatchAnalysisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pullRequestNumber, setPullRequestNumber] = useState('');
+  const [importingPullRequest, setImportingPullRequest] = useState(false);
+  const [importedPullRequest, setImportedPullRequest] = useState<number | null>(null);
+
+  const handleImportPullRequest = async () => {
+    const number = Number(pullRequestNumber);
+    if (!selectedRepoId || !Number.isSafeInteger(number) || number < 1) {
+      setError('Select a GitHub repository and enter a valid pull request number.');
+      return;
+    }
+    setImportingPullRequest(true);
+    setError(null);
+    try {
+      const response = await api.repositories.pullRequestDiff(selectedRepoId, number);
+      setDiffText(response.diff);
+      setImportedPullRequest(number);
+      setResult(null);
+    } catch (err: any) {
+      setError(err.message || 'Could not import the pull request diff.');
+    } finally {
+      setImportingPullRequest(false);
+    }
+  };
 
   const handleAnalyze = async () => {
     if (!diffText.trim()) return;
@@ -93,7 +116,7 @@ export const PatchIntelligence: React.FC<{ selectedRepoId?: string }> = ({ selec
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
-      <RepositorySource key={selectedRepoId || "none"} repositoryId={selectedRepoId} kind="diff" onLoad={data => { setDiffText(data.diff); setResult(null); }} />
+      <RepositorySource key={selectedRepoId || "none"} repositoryId={selectedRepoId} kind="diff" onLoad={data => { setDiffText(data.diff); setImportedPullRequest(null); setResult(null); }} />
       {/* Header Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-workspace-line">
         <div>
@@ -161,10 +184,28 @@ export const PatchIntelligence: React.FC<{ selectedRepoId?: string }> = ({ selec
           </div>
 
           <div className="p-4 flex-1 flex flex-col space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="patch-pr-number" className="text-xs font-semibold text-slate-700 dark:text-workspace-secondary">GitHub PR #</label>
+              <input
+                id="patch-pr-number"
+                type="number"
+                min="1"
+                step="1"
+                value={pullRequestNumber}
+                onChange={(event) => setPullRequestNumber(event.target.value)}
+                placeholder="Number"
+                className="w-28 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-workspace-line dark:bg-workspace-raised dark:text-workspace-ink"
+              />
+              <button type="button" onClick={handleImportPullRequest} disabled={!selectedRepoId || importingPullRequest}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-50 dark:border-workspace-line dark:text-workspace-ink">
+                {importingPullRequest ? 'Importing...' : 'Import PR diff'}
+              </button>
+              {importedPullRequest !== null && <span className="text-xs rm-muted">Imported PR #{importedPullRequest}</span>}
+            </div>
             <textarea
               rows={18}
               value={diffText}
-              onChange={(e) => setDiffText(e.target.value)}
+              onChange={(e) => { setDiffText(e.target.value); setImportedPullRequest(null); }}
               placeholder="Paste unified git diff here (e.g. output from 'git diff' or PR review)..."
               className="w-full bg-slate-50 dark:bg-workspace-raised border border-slate-200 dark:border-workspace-line rounded-xl p-3 font-mono text-xs text-slate-900 dark:text-workspace-ink focus:outline-none focus:ring-2 focus:ring-slate-400 resize-none leading-relaxed flex-1"
               spellCheck={false}

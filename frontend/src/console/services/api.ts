@@ -68,6 +68,9 @@ export const api = {
 
   // 2. Repositories
   repositories: {
+    pullRequestDiff: async (id: string, number: number): Promise<{repository_id: string; number: number; diff: string}> => {
+      return fetchJson(`/repositories/${encodeURIComponent(id)}/pull-requests/${number}/diff`);
+    },
     preflight: async (data: {url: string; branch?: string; access_token?: string}): Promise<{
       repository: string; branch: string; primary_language: string | null;
       size_kb: number; private: boolean; warnings: string[];

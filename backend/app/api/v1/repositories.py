@@ -24,6 +24,7 @@ from app.api.v1.repository_preflight import (
     RepositoryPreflightRequest, RepositoryPreflightResponse,
     RepositoryPreflightError, check_github_repository,
 )
+from app.api.v1.pull_request_diff import fetch_pull_request_diff, PullRequestDiffError
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 logger = get_logger("api.repositories")
@@ -179,6 +180,26 @@ async def get_repository(
     if not repo or repo.status == RepositoryStatus.REMOVED.value:
         raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
     return _to_response(repo)
+
+
+@router.get("/{repository_id}/pull-requests/{number}/diff")
+async def get_pull_request_diff(
+    repository_id: str,
+    number: int,
+    session: AsyncSession = Depends(get_session),
+):
+    if number < 1:
+        raise HTTPException(422, 'Pull request number must be positive.')
+    repo = await session.get(RepositoryModel, repository_id)
+    if not repo or repo.status == RepositoryStatus.REMOVED.value:
+        raise HTTPException(404, 'Repository not found.')
+    if not repo.url:
+        raise HTTPException(422, 'PR import requires a GitHub repository URL.')
+    try:
+        diff = await fetch_pull_request_diff(repo.url, number, repo.access_token)
+    except PullRequestDiffError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    return {'repository_id': repository_id, 'number': number, 'diff': diff}
 
 
 @router.get("/{repository_id}/files", response_model=RepositoryFilesResponse)
