@@ -32,7 +32,8 @@ from app.api.v1.auth_rate_limit import (
     check_code_requests, check_login_attempts, clear_login_attempts,
     record_code_request, record_failed_login, check_ip_login_attempts,
     record_ip_failed_login, check_ip_code_requests, record_ip_code_request,
-    check_registrations, record_registration,
+    check_registrations, record_registration, check_oauth_callbacks,
+    record_oauth_callback,
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -769,6 +770,9 @@ async def oauth_callback(
     settings = get_settings()
     response = RedirectResponse("/?auth=failed", status_code=303, headers=OAUTH_HEADERS)
     response.delete_cookie(FLOW_COOKIE, path="/")
+    oauth_limit_key = _client_limit_key(settings, request, "oauth-callback")
+    await check_oauth_callbacks(session, oauth_limit_key)
+    await record_oauth_callback(session, oauth_limit_key)
     if provider not in ("google", "github") or not _providers(settings)[provider] or not state:
         return response
     try:

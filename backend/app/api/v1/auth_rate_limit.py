@@ -21,6 +21,8 @@ IP_EMAIL_WINDOW_SECONDS = 60 * 60
 MAX_IP_EMAILS = 30
 REGISTRATION_WINDOW_SECONDS = 60 * 60
 MAX_REGISTRATIONS = 10
+OAUTH_WINDOW_SECONDS = 60 * 60
+MAX_OAUTH_CALLBACKS = 20
 
 
 async def _check_limit(session: AsyncSession, key: str, window: int, maximum: int, message: str) -> None:
@@ -95,6 +97,15 @@ async def check_registrations(session: AsyncSession, key: str) -> None:
 
 async def record_registration(session: AsyncSession, key: str) -> None:
     await _record_attempt(session, key, REGISTRATION_WINDOW_SECONDS)
+
+
+async def check_oauth_callbacks(session: AsyncSession, key: str) -> None:
+    await _check_limit(session, key, OAUTH_WINDOW_SECONDS, MAX_OAUTH_CALLBACKS,
+                       "Too many OAuth sign-in attempts from this network. Try again later.")
+
+
+async def record_oauth_callback(session: AsyncSession, key: str) -> None:
+    await _record_attempt(session, key, OAUTH_WINDOW_SECONDS)
 
 
 async def clear_login_attempts(session: AsyncSession, key: str) -> None:
