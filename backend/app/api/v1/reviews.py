@@ -5,6 +5,7 @@ from typing import Optional, Any
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 import uuid
+import subprocess
 from pathlib import Path
 
 from app.db.engine import get_session
@@ -16,6 +17,21 @@ from app.agents.base import AgentContext
 from app.core.config import get_settings
 
 router = APIRouter(tags=["reviews"])
+REVIEW_ENGINE_VERSION = "code_reviewer_rules_v1"
+
+
+def checkout_commit(repo_path: str | None) -> str | None:
+    if not repo_path:
+        return None
+    try:
+        result = subprocess.run(
+            ["git", "-C", repo_path, "rev-parse", "--verify", "HEAD"],
+            capture_output=True, text=True, timeout=3, check=False,
+        )
+        commit = result.stdout.strip()
+        return commit if result.returncode == 0 and len(commit) == 40 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 class ReviewRequest(BaseModel):
@@ -42,10 +58,12 @@ async def load_checkout_source(root: Path, file: str) -> str:
 @router.post("/reviews")
 async def submit_review(req: ReviewRequest, session: AsyncSession = Depends(get_session)):
     repo_path = None
+    indexed_commit = None
     if req.repository_id:
         repo = await session.get(RepositoryModel, req.repository_id)
         if not repo: raise HTTPException(404, "Repository not found")
         repo_path = repo.path
+        indexed_commit = repo.last_indexed_commit
     source = None
     if req.file_path:
         if req.diff_text.strip():
@@ -63,13 +81,29 @@ async def submit_review(req: ReviewRequest, session: AsyncSession = Depends(get_
         repo_path=repo_path,
     )
     result = await agent.execute(context)
+    reviewed_commit = await to_thread(checkout_commit, repo_path)
+    review_mode = "source" if source is not None else "diff"
+    findings = [
+        {**finding, "provenance": {
+            "engine": agent.name,
+            "engine_version": REVIEW_ENGINE_VERSION,
+            "review_mode": review_mode,
+            "indexed_commit": indexed_commit,
+            "checkout_base_commit": reviewed_commit,
+            "file_path": finding.get("file"),
+            "line_number": finding.get("line_number"),
+        }}
+        for finding in result.findings
+    ]
     return {
         "id": f"rev-{uuid.uuid4().hex[:8]}",
         "diff_text": req.diff_text,
         "file_path": req.file_path,
-        "review_mode": "source" if source is not None else "diff",
+        "review_mode": review_mode,
         "status": result.status,
-        "findings": result.findings,
+        "findings": findings,
+        "provenance": {"engine": agent.name, "engine_version": REVIEW_ENGINE_VERSION,
+                       "indexed_commit": indexed_commit, "checkout_base_commit": reviewed_commit},
         "warnings": result.warnings,
         "approval_recommendation": result.data.get("approval_recommendation", "APPROVE"),
         "patch_prediction": result.data.get("patch_prediction"),

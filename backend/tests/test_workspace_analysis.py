@@ -57,6 +57,13 @@ async def test_review_reads_clean_checkout_file_without_a_diff(client, checkout)
     assert review["review_mode"] == "source"
     assert review["risk_score"] is None
     assert any(item["title"] == "Bare except clause" and item["line_number"] == 4 for item in review["findings"])
+    finding = next(item for item in review["findings"] if item["title"] == "Bare except clause")
+    assert finding["provenance"]["file_path"] == "service.py"
+    assert finding["provenance"]["line_number"] == 4
+    assert finding["provenance"]["checkout_base_commit"] == subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert finding["provenance"]["engine_version"] == "code_reviewer_rules_v1"
 
     escaped = await client.post("/api/v1/reviews", json={"repository_id": repo_id, "file_path": "../outside.py"})
     assert escaped.status_code == 400
