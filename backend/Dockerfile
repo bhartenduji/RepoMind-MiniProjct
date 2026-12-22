@@ -20,6 +20,13 @@ ADD --checksum=sha256:be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411
 
 FROM ${RUNTIME} AS backend
 COPY app ./app
+COPY demo_repo /app/demo_repo
+RUN git -C /app/demo_repo init -q -b main && \
+    git -C /app/demo_repo add . && \
+    GIT_AUTHOR_NAME='RepoMind Demo' GIT_AUTHOR_EMAIL='demo@repomind.invalid' \
+    GIT_COMMITTER_NAME='RepoMind Demo' GIT_COMMITTER_EMAIL='demo@repomind.invalid' \
+    GIT_AUTHOR_DATE='2026-01-01T00:00:00Z' GIT_COMMITTER_DATE='2026-01-01T00:00:00Z' \
+    git -C /app/demo_repo commit -qm 'Add Atlas Notes demo snapshot'
 
 RUN mkdir -p /app/data /app/artifacts
 

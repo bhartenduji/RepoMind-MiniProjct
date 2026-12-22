@@ -34,6 +34,7 @@ def _validate_hosted_source(url: str | None, path: str | None) -> None:
 
 
 def _to_response(repo: RepositoryModel) -> RepositoryResponse:
+    from app.demo import DEMO_REPOSITORY_ID
     return RepositoryResponse(
         id=repo.id,
         name=repo.name,
@@ -51,6 +52,7 @@ def _to_response(repo: RepositoryModel) -> RepositoryResponse:
         updated_at=repo.updated_at,
         index_errors=repo.index_errors or [],
         has_access_token=bool(repo.access_token),
+        is_demo=repo.id == DEMO_REPOSITORY_ID,
     )
 
 
@@ -107,6 +109,9 @@ async def update_repository(
     session: AsyncSession = Depends(get_session)
 ):
     repo = await session.get(RepositoryModel, repository_id)
+    from app.demo import DEMO_REPOSITORY_ID
+    if repository_id == DEMO_REPOSITORY_ID:
+        raise HTTPException(403, "The demo repository is read only.")
     if not repo or repo.status == RepositoryStatus.REMOVED.value:
         raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
 
@@ -216,6 +221,9 @@ async def index_repository(
     session: AsyncSession = Depends(get_session)
 ):
     repo = await session.get(RepositoryModel, repository_id)
+    from app.demo import DEMO_REPOSITORY_ID
+    if repository_id == DEMO_REPOSITORY_ID:
+        raise HTTPException(403, "The demo repository is read only.")
     if not repo:
         raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
     values = {"status": RepositoryStatus.INDEXING.value, "updated_at": datetime.now(timezone.utc)}
@@ -478,6 +486,9 @@ async def delete_repository(
     session: AsyncSession = Depends(get_session)
 ):
     repo = await session.get(RepositoryModel, repository_id)
+    from app.demo import DEMO_REPOSITORY_ID
+    if repository_id == DEMO_REPOSITORY_ID:
+        raise HTTPException(403, "The demo repository is read only.")
     if not repo:
         raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
     

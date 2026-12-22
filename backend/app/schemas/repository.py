@@ -89,6 +89,7 @@ class RepositoryResponse(BaseModel):
     updated_at: Optional[datetime] = None
     index_errors: list[str] = []
     has_access_token: bool = False
+    is_demo: bool = False
 
 
 class RepositoryListResponse(BaseModel):

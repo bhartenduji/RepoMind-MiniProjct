@@ -20,6 +20,7 @@ router = APIRouter(prefix="/teams", tags=["teams"])
 def visible_repositories(user_id: str):
     """SQL predicate used by every repository inventory, including reports."""
     return or_(
+        RepositoryModel.id == _demo_id(),
         RepositoryModel.owner_user_id == user_id,
         exists(select(RepositoryShare.id).join(
             TeamMember, TeamMember.team_id == RepositoryShare.team_id
@@ -34,6 +35,8 @@ async def repository_permission(session: AsyncSession, user_id: str, repository_
     repo = await session.get(RepositoryModel, repository_id)
     if not repo or repo.status == "removed":
         return None
+    if repository_id == _demo_id():
+        return "viewer"
     if repo.owner_user_id == user_id:
         return "owner"
     result = await session.scalars(select(RepositoryShare.permission).join(
@@ -41,6 +44,11 @@ async def repository_permission(session: AsyncSession, user_id: str, repository_
     ).where(RepositoryShare.repository_id == repository_id, TeamMember.user_id == user_id))
     permissions = result.all()
     return "editor" if "editor" in permissions else "viewer" if "viewer" in permissions else None
+
+
+def _demo_id() -> str:
+    from app.demo import DEMO_REPOSITORY_ID
+    return DEMO_REPOSITORY_ID
 
 
 async def require_permission(session: AsyncSession, user_id: str, repository_id: str, minimum: str) -> None:

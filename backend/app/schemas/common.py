@@ -54,6 +54,11 @@ class ModelCapability(BaseModel):
     version: Optional[str] = None
     description: str = ""
     limitations: list[str] = []
+    engine_type: str = "analysis_engine"
+    supported_languages: list[str] = []
+    data_requirements: list[str] = []
+    evaluation_metrics: dict[str, float] = {}
+    last_execution: Optional[datetime] = None
 
 
 class CapabilitiesResponse(BaseModel):

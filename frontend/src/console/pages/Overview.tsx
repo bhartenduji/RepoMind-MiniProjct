@@ -131,6 +131,7 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
   const totalSymbols = repos.reduce((acc, r) => acc + (r.symbol_count || 0), 0);
   const totalFiles = repos.reduce((acc, r) => acc + (r.file_count || 0), 0);
   const activeRepo = repos.find((r) => r.id === selectedRepoId) || repos[0];
+  const demoRepo = repos.find((repo) => repo.is_demo && repo.status === 'indexed');
   useEffect(() => {
     const indexing = repos.some(repo => repo.status === 'indexing');
     if (!indexing && location.hash !== '#admin-controls') return;
@@ -182,7 +183,7 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
     navigate(location.pathname,{replace:true,state:null});
     if(action==='add') setIsRegisterOpen(true);
     if(action==='scan') {
-      if(activeRepo) void handleTriggerIndex(activeRepo.id);
+      if(activeRepo && !activeRepo.is_demo) void handleTriggerIndex(activeRepo.id);
       else setNotice('Select a repository to scan.');
     }
   },[location.key,location.state,loading,activeRepo,navigate]);
@@ -208,6 +209,7 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
           <p>Understand, explore, and manage your codebase with context-rich repository intelligence.</p>
           <div className="rm-hero-actions">
             <button className="overview-primary" onClick={()=>setIsRegisterOpen(true)}><Plus/>Add Repository</button>
+            {demoRepo && <Link to="/repositories" onClick={()=>onSelectRepo?.(demoRepo.id)}><FolderGit2/>Explore demo repository <ArrowRight/></Link>}
             <Link to="/architecture"><Network/>Explore Architecture <ArrowRight/></Link>
           </div>
           {(indexingActive || activeRepo?.status==='indexing') && <ProgressPill label="Scanning repository…"/>}
@@ -228,7 +230,7 @@ export const Overview: React.FC<OverviewProps> = ({ selectedRepoId, onSelectRepo
       </GlassCard>}
       <GlassCard className="rm-quick">
         <strong><Zap size={17}/>Quick Actions</strong>
-        <PillButton disabled={!activeRepo||indexingActive} onClick={()=>activeRepo&&handleTriggerIndex(activeRepo.id)}><Code2 size={16}/>Scan Repository</PillButton>
+        <PillButton disabled={!activeRepo||activeRepo.is_demo||indexingActive} onClick={()=>activeRepo&&handleTriggerIndex(activeRepo.id)}><Code2 size={16}/>Scan Repository</PillButton>
         <Link to="/architecture"><Layers/>Explore Architecture</Link>
         <Link to="/impact-risk"><GitBranch/>Analyze Dependencies</Link>
         <Link to="/verification"><ShieldCheck/>Run in Sandbox</Link>

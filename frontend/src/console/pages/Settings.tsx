@@ -203,7 +203,7 @@ export const SettingsPage: React.FC = () => {
 
         <div className="divide-y divide-slate-100 dark:divide-workspace-line border border-slate-200 dark:border-workspace-line rounded-2xl overflow-hidden text-xs">
           <div className="p-3 bg-slate-50 dark:bg-workspace-raised grid grid-cols-12 font-bold rm-muted uppercase tracking-wider text-[10px]">
-            <div className="col-span-3">Model Name</div>
+            <div className="col-span-3">Capability and type</div>
             <div className="col-span-2">Readiness & method</div>
             <div className="col-span-4">Capability Description</div>
             <div className="col-span-3">Documented Limitations</div>
@@ -213,6 +213,8 @@ export const SettingsPage: React.FC = () => {
             <div key={model.name} className="p-3.5 grid grid-cols-12 items-center hover:bg-slate-50 dark:hover:bg-workspace-raised transition">
               <div className="col-span-3 font-mono font-bold text-slate-900 dark:text-workspace-ink">
                 {model.name}
+                <p className="font-sans font-normal rm-muted mt-1">{(model.engine_type || 'analysis_engine').replace(/_/g, ' ')}</p>
+                <p className="font-sans font-normal rm-muted mt-1">Version: {model.version || 'Unversioned'}</p>
               </div>
               <div className="col-span-2 space-y-1 pr-2" title={model.readiness_detail}>
                 <div className="inline-flex">{getServiceBadge(model.availability)}</div>
@@ -221,6 +223,10 @@ export const SettingsPage: React.FC = () => {
               </div>
               <div className="col-span-4 text-slate-700 dark:text-workspace-secondary pr-3 leading-relaxed">
                 {model.description}
+                <p className="rm-muted mt-2">Languages: {model.supported_languages?.join(', ') || 'Not specified'}</p>
+                <p className="rm-muted">Inputs: {model.data_requirements?.join('; ') || 'Not specified'}</p>
+                <p className="rm-muted">Last execution (this server run): {model.last_execution ? new Date(model.last_execution).toLocaleString() : 'Not recorded'}</p>
+                <p className="rm-muted">Evaluation: {model.evaluation_metrics && Object.keys(model.evaluation_metrics).length ? Object.entries(model.evaluation_metrics).map(([name, value]) => `${name} ${value}`).join(', ') : 'No installed evaluation artifact'}</p>
               </div>
               <div className="col-span-3 rm-muted text-[11px] leading-relaxed">
                 {model.limitations.length > 0 ? (

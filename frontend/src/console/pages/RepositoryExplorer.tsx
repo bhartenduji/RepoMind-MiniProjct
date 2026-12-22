@@ -412,7 +412,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                               {repo.name}
                             </h4>
                             <span className="text-[10px] font-mono rm-muted block">
-                              {repo.source === 'git_url' ? 'Remote Git' : 'Local Workspace'}
+                              {repo.is_demo ? 'Shared, read-only demo' : repo.source === 'git_url' ? 'Remote Git' : 'Local Workspace'}
                             </span>
                           </div>
                         </div>
@@ -466,7 +466,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                       </span>
 
                       <div className="flex items-center space-x-1.5" onClick={(e) => e.stopPropagation()}>
-                        {repoAccess[repo.id] === 'owner' && (catalogDeleteId === repo.id ? (
+                        {!repo.is_demo && repoAccess[repo.id] === 'owner' && (catalogDeleteId === repo.id ? (
                           <div className="flex items-center space-x-1">
                             <button
                               onClick={() => handleCatalogDelete(repo.id)}
@@ -570,7 +570,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
 
             {currentRepo && (
               <div className="flex items-center space-x-2">
-                {(repoAccess[currentRepo.id] === 'owner' || repoAccess[currentRepo.id] === 'editor') && <button
+                {!currentRepo.is_demo && (repoAccess[currentRepo.id] === 'owner' || repoAccess[currentRepo.id] === 'editor') && <button
                   onClick={() => void startIndex()}
                   disabled={indexing}
                   className="btn-primary-primary px-3.5 py-1.5 text-xs font-mono font-bold rounded-xl uppercase flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
@@ -579,9 +579,9 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                   <span>{indexing ? 'Indexing Pipeline Running...' : 'Trigger Indexing'}</span>
                 </button>}
 
-                {(repoAccess[currentRepo.id] === 'owner' || repoAccess[currentRepo.id] === 'editor') && currentRepo.status === 'index_failed' && currentRepo.source !== 'local' &&
+                {!currentRepo.is_demo && (repoAccess[currentRepo.id] === 'owner' || repoAccess[currentRepo.id] === 'editor') && currentRepo.status === 'index_failed' && currentRepo.source !== 'local' &&
                   <button className="btn-secondary" onClick={() => setShowRetryModal(true)}>Retry with token</button>}
-                {repoAccess[currentRepo.id] === 'owner' && (deleteConfirm ? (
+                {!currentRepo.is_demo && repoAccess[currentRepo.id] === 'owner' && (deleteConfirm ? (
                   <div className="flex items-center space-x-1">
                     <button
                       onClick={handleDelete}

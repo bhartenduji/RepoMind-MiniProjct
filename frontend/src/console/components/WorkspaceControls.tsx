@@ -62,7 +62,7 @@ export function WorkspaceControls({ repo, busy, add, scan }: Props) {
       {category === 'Repositories' && <div className="rm-control-footer">
         <span>{repo?.name || 'No repository selected'}</span>
         <PillButton secondary onClick={add}>Add repository</PillButton>
-        <PillButton disabled={busy || !repo} onClick={scan}>{busy ? 'Scanning…' : 'Scan repository'}</PillButton>
+        <PillButton disabled={busy || !repo || repo.is_demo} onClick={scan}>{busy ? 'Scanning…' : 'Scan repository'}</PillButton>
       </div>}
     </section>
   </GlassCard>;

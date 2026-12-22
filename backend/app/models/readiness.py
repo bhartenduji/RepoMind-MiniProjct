@@ -15,6 +15,19 @@ CHECK_DIFF = """--- a/math_tools.py
 +value = 2
 """
 
+# These describe what the current implementation actually consumes. A runtime
+# smoke check is not an evaluation score, so metrics remain empty without an
+# installed evaluation artifact.
+CAPABILITY_FACTS = {
+    "patch_intelligence": ("classifier", ["python", "java", "javascript", "typescript"], ["Unified Git diff"]),
+    "code_intelligence": ("static_analysis_engine", ["python"], ["Source snippet"]),
+    "bug_analysis": ("rule_engine", ["python"], ["Source snippet; optional failure evidence"]),
+    "impact_prediction": ("graph_engine", ["python", "java", "javascript", "typescript"], ["Unified Git diff", "Indexed dependency graph"]),
+    "architecture_intelligence": ("graph_engine", ["python", "java", "javascript", "typescript"], ["Indexed files, symbols, and relationships"]),
+    "embedding_retrieval": ("retrieval_index", ["python", "java", "javascript", "typescript"], ["Indexed repository content"]),
+    "engineering_risk": ("rule_engine", ["python", "java", "javascript", "typescript"], ["Change signals and supporting evidence"]),
+}
+
 
 async def check_retrieval() -> str:
     embedder = await get_knowledge_service().get_embedding_service()
@@ -61,6 +74,7 @@ async def get_model_capabilities() -> list[ModelCapability]:
         detail = None
         version = info.version
         limitations = list(info.limitations)
+        evaluation_metrics: dict[str, float] = {}
         try:
             if info.name == "embedding_retrieval":
                 method = await check_retrieval()
@@ -69,10 +83,16 @@ async def get_model_capabilities() -> list[ModelCapability]:
                     limitations.append("Uses an offline hash-based embedding model")
             else:
                 inputs, passes = checks[info.name]
-                result = await registry.invoke(info.name, **inputs)
+                result = await registry.invoke(info.name, probe=True, **inputs)
                 version = result.model_version
                 available = result.status == "success" and passes(result.result)
                 if info.name == "patch_intelligence":
+                    evaluation = result.result.get("evaluation")
+                    if isinstance(evaluation, dict):
+                        evaluation_metrics = {
+                            key: float(value) for key, value in evaluation.items()
+                            if key in {"accuracy", "f1", "precision", "recall"} and isinstance(value, (int, float))
+                        }
                     method = {
                         "tfidf_logistic_classifier": "Trained TF-IDF classifier",
                         "hybrid_neural_classifier": "Trained Transformer + MLP",
@@ -83,6 +103,7 @@ async def get_model_capabilities() -> list[ModelCapability]:
         except Exception:
             available = False
         status = info.status.value if not detail else "heuristic"
+        engine_type, languages, requirements = CAPABILITY_FACTS.get(info.name, ("analysis_engine", [], []))
         return ModelCapability(
             name=info.name, status=status, version=version, description=info.description,
             limitations=limitations,
@@ -90,6 +111,11 @@ async def get_model_capabilities() -> list[ModelCapability]:
             method=method, readiness_detail=detail or (
                 "Built-in runtime check passed." if available else "Built-in runtime check failed."
             ),
+            engine_type=engine_type,
+            supported_languages=languages,
+            data_requirements=requirements,
+            evaluation_metrics=evaluation_metrics,
+            last_execution=registry.last_execution(info.name),
         )
 
     return await asyncio.gather(*(check(info) for info in registry.list_models()))

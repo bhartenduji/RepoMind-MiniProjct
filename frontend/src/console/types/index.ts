@@ -26,6 +26,11 @@ export interface ModelCapability {
   version?: string;
   description: string;
   limitations: string[];
+  engine_type?: string;
+  supported_languages?: string[];
+  data_requirements?: string[];
+  evaluation_metrics?: Record<string, number>;
+  last_execution?: string | null;
 }
 
 export interface CapabilitiesResponse {
@@ -63,6 +68,7 @@ export interface RepositoryItem {
   updated_at?: string;
   index_errors?: string[];
   has_access_token?: boolean;
+  is_demo?: boolean;
 }
 
 export interface RepositoryListResponse {

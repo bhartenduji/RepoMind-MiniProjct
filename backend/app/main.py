@@ -20,6 +20,9 @@ async def lifespan(app: FastAPI):
     setup_logging()
     logger.info("Starting RepoMind...")
     await init_db()
+    if get_settings().demo_repository_enabled:
+        from app.demo import ensure_demo_repository
+        await ensure_demo_repository()
     logger.info("RepoMind started successfully")
     yield
     await get_knowledge_service().close()

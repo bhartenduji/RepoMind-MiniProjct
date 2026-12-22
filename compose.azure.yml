@@ -9,6 +9,7 @@ services:
       DEBUG: 'false'
       HF_HUB_CACHE: /var/cache/repomind/huggingface/hub
       REPOS_DIR: /app/data/repos
+      DEMO_REPOSITORY_ENABLED: 'true'
       LOCAL_SANDBOX_FALLBACK: 'false'
       DOCKER_SANDBOX_ENABLED: 'true'
       SANDBOX_RUNNER_SOCKET: /run/repomind-verify/runner.sock

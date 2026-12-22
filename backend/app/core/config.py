@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     auth_open_registration: bool = False
     auth_github_public: bool = False
     auth_bootstrap_admin_id: str = ""
+    demo_repository_enabled: bool = False
     google_client_id: Optional[str] = None
     google_client_secret: Optional[str] = None
     github_client_id: Optional[str] = None

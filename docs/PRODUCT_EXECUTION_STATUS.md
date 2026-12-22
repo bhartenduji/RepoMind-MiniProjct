@@ -1,0 +1,17 @@
+# RepoMind product work
+
+## Available now
+
+- A bundled, fictional Atlas Notes repository is indexed on hosted startup and visible to every signed-in user. It is read only. Users can inspect its files, architecture, and reports before connecting their own code.
+- The Settings page lists each installed capability's runtime status, version, method, supported languages, required inputs, known limitations, and last invocation in the current server run. Evaluation metrics are shown only when an evaluation artifact is installed; a smoke check is not presented as a quality score.
+- Existing repository access controls continue to scope private repositories to their owners and explicitly shared teams.
+
+## Next product gates
+
+1. Guided repository onboarding: validate GitHub access, branch, size, and language before indexing; show each indexing stage and actionable failures.
+2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding.
+3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
+4. Pull request intelligence: ingest real PR diffs, connect findings to impacted code and verification evidence, and measure false positives.
+5. Team readiness: audit sensitive actions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
+
+Integration of the team's high-end models is **deferred**. It requires an explicit go-ahead after the other product gates and will include versioned artifacts, compatibility checks, evaluations, and a safe rollback path.

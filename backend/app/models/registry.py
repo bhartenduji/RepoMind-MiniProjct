@@ -2,6 +2,7 @@ import time
 import inspect
 import asyncio
 import threading
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Optional
@@ -49,6 +50,7 @@ class ModelRegistry:
                 cls._instance = super().__new__(cls)
                 cls._instance._models = {}
                 cls._instance._handlers = {}
+                cls._instance._last_execution = {}
             return cls._instance
 
     def register(self, name: str, info: ModelInfo, handler: Callable) -> None:
@@ -64,7 +66,11 @@ class ModelRegistry:
         with self._lock:
             return list(self._models.values())
 
-    async def invoke(self, name: str, **kwargs) -> ModelResult:
+    def last_execution(self, name: str) -> Optional[datetime]:
+        with self._lock:
+            return self._last_execution.get(name)
+
+    async def invoke(self, name: str, *, probe: bool = False, **kwargs) -> ModelResult:
         with self._lock:
             info = self._models.get(name)
             handler = self._handlers.get(name)
@@ -76,6 +82,10 @@ class ModelRegistry:
                 status="error",
                 errors=[f"Model '{name}' is not registered."],
             )
+
+        if not probe:
+            with self._lock:
+                self._last_execution[name] = datetime.now(timezone.utc)
 
         start_time = time.perf_counter()
         try:
