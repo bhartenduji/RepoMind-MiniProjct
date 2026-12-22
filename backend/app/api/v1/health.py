@@ -57,11 +57,12 @@ async def check_faiss() -> ServiceStatus:
 @router.get("/health", response_model=HealthResponse)
 async def health_check(session: AsyncSession = Depends(get_session)):
     settings = get_settings()
-    db_status = await check_database(session)
-    neo4j_status = await check_neo4j(settings)
-    
-    docker_status = await check_sandbox(settings)
-    faiss_status = await check_faiss()
+    db_status, neo4j_status, docker_status, faiss_status = await gather(
+        check_database(session),
+        check_neo4j(settings),
+        check_sandbox(settings),
+        check_faiss(),
+    )
     
     overall = "healthy"
     if db_status == ServiceStatus.UNAVAILABLE:

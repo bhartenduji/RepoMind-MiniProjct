@@ -11,6 +11,39 @@ from app.schemas.common import ServiceStatus
 
 
 class GraphReadinessTests(unittest.IsolatedAsyncioTestCase):
+    async def test_health_dependency_checks_overlap(self):
+        from unittest.mock import patch
+        from httpx import AsyncClient, ASGITransport
+        from app.main import create_app
+        from app.db.engine import get_session
+
+        active = 0
+        peak = 0
+
+        async def delayed(*args):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0.01)
+            active -= 1
+            return ServiceStatus.AVAILABLE
+
+        async def session_override():
+            yield object()
+
+        app = create_app()
+        app.dependency_overrides[get_session] = session_override
+        with (
+            patch.object(health, "check_database", new=delayed),
+            patch.object(health, "check_neo4j", new=delayed),
+            patch.object(health, "check_sandbox", new=delayed),
+            patch.object(health, "check_faiss", new=delayed),
+        ):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.get("/api/v1/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(peak, 4)
+
     async def test_neo4j_probe_completes_while_embeddings_are_loading(self):
         settings = Settings(neo4j_uri="bolt://localhost:7687")
         service = knowledge.KnowledgeService(settings)
