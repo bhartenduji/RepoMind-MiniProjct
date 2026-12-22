@@ -1,8 +1,9 @@
 # RepoMind operations and recovery runbook
 
 This runbook is for the Azure VM deployment. It is deliberately explicit about the
-SQLite database and Docker-managed volumes used by the current prototype. It does
-not change the running deployment or expose credentials.
+SQLite database and Docker-managed volumes used by the current prototype. Compose
+may prefix volume names with its project name, so resolve volumes from container
+mount destinations instead of hard-coding names. It does not expose credentials.
 
 ## Backup (maintenance window)
 
@@ -18,13 +19,19 @@ mkdir -p "$dest"
 docker compose --env-file /etc/repomind/backend.env -f docker-compose.yml \
   -f compose.azure.yml --profile neo4j stop backend
 
-docker run --rm -v repomind-data:/source:ro -v "$dest":/backup alpine \
+data_volume="$(docker inspect repomind-backend --format '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Name}}{{end}}{{end}}')"
+artifact_volume="$(docker inspect repomind-backend --format '{{range .Mounts}}{{if eq .Destination "/app/artifacts"}}{{.Name}}{{end}}{{end}}')"
+neo4j_volume="$(docker inspect repomind-neo4j --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}')"
+test -n "$data_volume" -a -n "$artifact_volume" -a -n "$neo4j_volume"
+printf 'Resolved volumes: data=%s artifacts=%s neo4j=%s\n' "$data_volume" "$artifact_volume" "$neo4j_volume"
+
+docker run --rm -v "$data_volume":/source:ro -v "$dest":/backup alpine \
   sh -c 'cp -p /source/repomind.db /backup/repomind.db'
-docker run --rm -v repomind-neo4j:/source:ro -v "$dest":/backup alpine \
+docker run --rm -v "$neo4j_volume":/source:ro -v "$dest":/backup alpine \
   sh -c 'tar -czf /backup/neo4j-data.tgz -C /source .'
-docker run --rm -v repomind-data:/source:ro -v "$dest":/backup alpine \
+docker run --rm -v "$data_volume":/source:ro -v "$dest":/backup alpine \
   sh -c 'tar -czf /backup/repository-data.tgz -C /source .'
-docker run --rm -v repomind-artifacts:/source:ro -v "$dest":/backup alpine \
+docker run --rm -v "$artifact_volume":/source:ro -v "$dest":/backup alpine \
   sh -c 'tar -czf /backup/artifacts.tgz -C /source .'
 sha256sum "$dest"/* > "$dest/SHA256SUMS"
 
