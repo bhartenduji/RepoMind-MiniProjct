@@ -80,3 +80,15 @@ class RepositoryShare(Base):
     permission: Mapped[str] = mapped_column(String(20))
     created_by: Mapped[str] = mapped_column(String(36), ForeignKey("auth_users.id"))
     created_at: Mapped[int] = mapped_column(Integer)
+
+
+class TeamAuditEvent(Base):
+    __tablename__ = "auth_team_audit_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_teams.id"), index=True)
+    actor_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_users.id"))
+    action: Mapped[str] = mapped_column(String(40))
+    target_id: Mapped[str] = mapped_column(String(36))
+    value: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    occurred_at: Mapped[int] = mapped_column(Integer, index=True)

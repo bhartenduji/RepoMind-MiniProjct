@@ -97,6 +97,15 @@ async def test_team_shares_enforce_owner_editor_viewer_and_revocation(open_auth_
                                 headers=HEADERS)).status_code == 204
     as_user("viewer")
     assert (await client.get(f"{BASE}/repositories/{repo_id}")).status_code == 404
+    assert (await client.get(f"{BASE}/teams/{team_id}/audit")).status_code == 403
+    as_user("lead")
+    audit = await client.get(f"{BASE}/teams/{team_id}/audit")
+    assert audit.status_code == 200
+    actions = [event["action"] for event in audit.json()]
+    assert "team_created" in actions
+    assert "member_upserted" in actions
+    assert "repository_shared" in actions
+    assert "repository_unshared" in actions
     as_user("admin")
     assert (await client.get(f"{BASE}/repositories/{repo_id}")).status_code == 404
     assert (await client.get(f"{BASE}/teams")).json()[0]["id"] == team_id

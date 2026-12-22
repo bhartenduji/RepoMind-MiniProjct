@@ -9,6 +9,7 @@ type Team = { id: string; name: string; created_by: string; my_role: 'developer'
 type Member = { id: string; email: string; name: string | null; role: 'developer' | 'team_lead' };
 type Repo = { id: string; name: string; status: string; file_count: number; symbol_count: number };
 type Share = { team_id: string; team_name: string; permission: 'viewer' | 'editor' };
+type AuditEvent = { id: string; action: string; actor_id: string; target_id: string; value: string | null; occurred_at: number };
 type Request = { id: string; email: string; requested_role: Elevated };
 type Account = { id: string; email: string; name: string | null; role: WorkspaceRole; provider: string; is_active: boolean; is_protected: boolean };
 type Access = 'owner' | 'editor' | 'viewer';
@@ -20,6 +21,7 @@ export default function WorkspaceAccess() {
   const [repos, setRepos] = useState<Repo[]>([]);
   const [access, setAccess] = useState<Record<string, Access>>({});
   const [shares, setShares] = useState<Share[]>([]);
+  const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [requests, setRequests] = useState<Request[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [roleEdits, setRoleEdits] = useState<Record<string, WorkspaceRole>>({});
@@ -63,6 +65,12 @@ export default function WorkspaceAccess() {
     void fetchJson<Member[]>(`/teams/${teamId}/members`).then(setMembers).catch(cause => setError(String(cause)));
   }, [teamId]);
   useEffect(() => {
+    if (!teamId || !members.some(member => member.id === user?.id && member.role === 'team_lead')) {
+      setAudit([]); return;
+    }
+    void fetchJson<AuditEvent[]>(`/teams/${teamId}/audit`).then(setAudit).catch(cause => setError(String(cause)));
+  }, [teamId, members, user?.id]);
+  useEffect(() => {
     if (!repoId || access[repoId] !== 'owner') { setShares([]); return; }
     void fetchJson<Share[]>(`/teams/repositories/${repoId}/shares`).then(setShares).catch(cause => setError(String(cause)));
   }, [repoId, access]);
@@ -72,6 +80,7 @@ export default function WorkspaceAccess() {
     try {
       await action(); await refresh();
       if (teamId) setMembers(await fetchJson<Member[]>(`/teams/${teamId}/members`));
+      if (teamId && canManageTeam) setAudit(await fetchJson<AuditEvent[]>(`/teams/${teamId}/audit`));
       if (repoId && access[repoId] === 'owner') setShares(await fetchJson<Share[]>(`/teams/repositories/${repoId}/shares`));
       setMessage(success);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update access.'); }
@@ -110,7 +119,10 @@ export default function WorkspaceAccess() {
           {(role === 'admin' || role === 'team_lead') && <form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson('/teams', { method: 'POST', body: JSON.stringify({ name: teamName }) }), 'Team created.').then(() => setTeamName('')); }}><input aria-label="New team name" placeholder="New team name" required minLength={2} value={teamName} onChange={event => setTeamName(event.target.value)} /><button disabled={busy}>Create team</button></form>}
           <label className="rm-access-label">Selected team<select value={teamId} onChange={event => setTeamId(event.target.value)}><option value="">Choose a team</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
           {teamId && <><h3>Members</h3>{members.map(member => <div className="rm-access-row" key={member.id}><span>{member.name || member.email}<small>{member.email}</small></span><span>{workspaceRoleLabels[member.role]} {canManageTeam && member.id !== user.id && <button disabled={busy} onClick={() => void act(() => fetchJson(`/teams/${teamId}/members/${member.id}`, { method: 'DELETE' }), 'Member removed.')}>Remove</button>}</span></div>)}
-            {canManageTeam && <form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson(`/teams/${teamId}/members`, { method: 'PUT', body: JSON.stringify({ email, role: memberRole }) }), 'Membership updated.').then(() => setEmail('')); }}><input type="email" aria-label="Member email" placeholder="Registered email" required value={email} onChange={event => setEmail(event.target.value)} /><select aria-label="Team role" value={memberRole} onChange={event => setMemberRole(event.target.value as Member['role'])}><option value="developer">Developer</option><option value="team_lead">Team Lead</option></select><button disabled={busy}>Add member</button></form>}</>}
+            {canManageTeam && <><form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson(`/teams/${teamId}/members`, { method: 'PUT', body: JSON.stringify({ email, role: memberRole }) }), 'Membership updated.').then(() => setEmail('')); }}><input type="email" aria-label="Member email" placeholder="Registered email" required value={email} onChange={event => setEmail(event.target.value)} /><select aria-label="Team role" value={memberRole} onChange={event => setMemberRole(event.target.value as Member['role'])}><option value="developer">Developer</option><option value="team_lead">Team Lead</option></select><button disabled={busy}>Add member</button></form>
+              <h3>Access activity</h3>{audit.length === 0 && <p>No changes recorded yet.</p>}
+              {audit.slice(0, 12).map(event => <div className="rm-access-row" key={event.id}><span>{event.action.replace(/_/g, ' ')}<small>{event.target_id}{event.value ? ` · ${event.value}` : ''}</small></span><small>{new Date(event.occurred_at * 1000).toLocaleString()}</small></div>)}
+            </>}</>}
         </section>
         <section className="rm-access-card"><h2>Repository permissions</h2><p>Owners choose which teams can view or edit a private repository. Viewer access cannot change files or run analysis.</p>
           <label className="rm-access-label">Repository<select value={repoId} onChange={event => setRepoId(event.target.value)}><option value="">Choose a repository</option>{repos.map(repo => <option key={repo.id} value={repo.id}>{repo.name}</option>)}</select></label>

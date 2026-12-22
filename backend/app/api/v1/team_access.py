@@ -4,13 +4,13 @@ import time
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.auth_models import AuthUser, RepositoryShare, Team, TeamMember
+from app.db.auth_models import AuthUser, RepositoryShare, Team, TeamMember, TeamAuditEvent
 from app.db.engine import get_session
 from app.db.models import RepositoryModel
 
@@ -94,6 +94,29 @@ async def _team_manager(session: AsyncSession, actor: str, team_id: str) -> Team
     return team
 
 
+def _record_team_event(session: AsyncSession, team_id: str, actor_id: str,
+                       action: str, target_id: str, value: str | None = None) -> None:
+    session.add(TeamAuditEvent(
+        id=str(uuid.uuid4()), team_id=team_id, actor_id=actor_id,
+        action=action, target_id=target_id, value=value,
+        occurred_at=int(time.time()),
+    ))
+
+
+@router.get("/{team_id}/audit")
+async def list_team_audit(team_id: str, request: Request, response: Response,
+                          session: AsyncSession = Depends(get_session)):
+    actor = _actor(request)
+    await _team_manager(session, actor, team_id)
+    response.headers["Cache-Control"] = "no-store"
+    events = (await session.scalars(select(TeamAuditEvent).where(
+        TeamAuditEvent.team_id == team_id,
+    ).order_by(TeamAuditEvent.occurred_at.desc()).limit(100))).all()
+    return [{"id": event.id, "action": event.action, "actor_id": event.actor_id,
+             "target_id": event.target_id, "value": event.value,
+             "occurred_at": event.occurred_at} for event in events]
+
+
 @router.get("")
 async def list_teams(request: Request, session: AsyncSession = Depends(get_session)):
     actor = _actor(request)
@@ -128,6 +151,7 @@ async def create_team(payload: TeamInput, request: Request, session: AsyncSessio
     session.add(team)
     session.add(TeamMember(id=str(uuid.uuid4()), team_id=team.id, user_id=actor,
                            role="team_lead", joined_at=int(time.time())))
+    _record_team_event(session, team.id, actor, "team_created", team.id)
     await session.commit()
     return {"id": team.id, "name": team.name}
 
@@ -165,6 +189,7 @@ async def upsert_member(team_id: str, payload: MemberInput, request: Request,
     else:
         session.add(TeamMember(id=str(uuid.uuid4()), team_id=team_id, user_id=user.id,
                                role=payload.role, joined_at=int(time.time())))
+    _record_team_event(session, team_id, actor, "member_upserted", user.id, payload.role)
     await session.commit()
     return {"id": user.id, "email": user.email, "role": payload.role}
 
@@ -181,6 +206,7 @@ async def remove_member(team_id: str, user_id: str, request: Request,
     if not member:
         raise HTTPException(404, "Member not found.")
     await session.delete(member)
+    _record_team_event(session, team_id, actor, "member_removed", user_id)
     await session.commit()
 
 
@@ -213,6 +239,8 @@ async def upsert_share(repository_id: str, payload: ShareInput, request: Request
         session.add(RepositoryShare(id=str(uuid.uuid4()), repository_id=repository_id,
                                     team_id=payload.team_id, permission=payload.permission,
                                     created_by=actor, created_at=int(time.time())))
+    _record_team_event(session, payload.team_id, actor, "repository_shared",
+                       repository_id, payload.permission)
     await session.commit()
     return {"team_id": payload.team_id, "permission": payload.permission}
 
@@ -227,4 +255,5 @@ async def remove_share(repository_id: str, team_id: str, request: Request,
     if not share:
         raise HTTPException(404, "Share not found.")
     await session.delete(share)
+    _record_team_event(session, team_id, actor, "repository_unshared", repository_id)
     await session.commit()

@@ -8,6 +8,7 @@
 - Queued indexing and workflows recheck repository edit permission when they start. If access was revoked while waiting, the job is blocked.
 - Reports now distinguish generation time from the indexed commit, index status, and index completion time. The demo repository records a completed indexing job.
 - The Add Repository dialog checks GitHub access, the selected or default branch, primary language, and reported repository size before registration. Direct API clients can still register without this optional preflight.
+- Team membership and repository share changes create audit events that team leads can inspect in the People workspace. Administrator role decisions already have their own decision history.
 
 ## Next product gates
 
@@ -15,6 +16,6 @@
 2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance is implemented; finding-level provenance remains.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: ingest real PR diffs, connect findings to impacted code and verification evidence, and measure false positives.
-5. Team readiness: audit sensitive actions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
+5. Team readiness: extend audit coverage beyond team access, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
 
 Integration of the team's high-end models is **deferred**. It requires an explicit go-ahead after the other product gates and will include versioned artifacts, compatibility checks, evaluations, and a safe rollback path.
