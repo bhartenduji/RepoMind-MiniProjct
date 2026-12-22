@@ -68,6 +68,10 @@ export const api = {
 
   // 2. Repositories
   repositories: {
+    preflight: async (data: {url: string; branch?: string; access_token?: string}): Promise<{
+      repository: string; branch: string; primary_language: string | null;
+      size_kb: number; private: boolean; warnings: string[];
+    }> => fetchJson('/repositories/preflight', {method: 'POST', body: JSON.stringify(data)}),
     workspace: async (id: string, file: string, mode: string, kind: string, signal?: AbortSignal): Promise<import('../components/RepositorySource').WorkspaceSource> => {
       return fetchJson(`/repositories/${encodeURIComponent(id)}/workspace?${new URLSearchParams({file, mode, kind})}`, { signal });
     },

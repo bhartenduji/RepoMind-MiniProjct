@@ -5,11 +5,14 @@
 - A bundled, fictional Atlas Notes repository is indexed on hosted startup and visible to every signed-in user. It is read only. Users can inspect its files, architecture, and reports before connecting their own code.
 - The Settings page lists each installed capability's runtime status, version, method, supported languages, required inputs, known limitations, and last invocation in the current server run. Evaluation metrics are shown only when an evaluation artifact is installed; a smoke check is not presented as a quality score.
 - Existing repository access controls continue to scope private repositories to their owners and explicitly shared teams.
+- Queued indexing and workflows recheck repository edit permission when they start. If access was revoked while waiting, the job is blocked.
+- Reports now distinguish generation time from the indexed commit, index status, and index completion time. The demo repository records a completed indexing job.
+- The Add Repository dialog checks GitHub access, the selected or default branch, primary language, and reported repository size before registration. Direct API clients can still register without this optional preflight.
 
 ## Next product gates
 
-1. Guided repository onboarding: validate GitHub access, branch, size, and language before indexing; show each indexing stage and actionable failures.
-2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding.
+1. Guided repository onboarding: show each indexing stage and actionable failures; add GitHub App installation for private repositories without personal access tokens.
+2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance is implemented; finding-level provenance remains.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: ingest real PR diffs, connect findings to impacted code and verification evidence, and measure false positives.
 5. Team readiness: audit sensitive actions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.

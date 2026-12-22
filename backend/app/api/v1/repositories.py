@@ -20,10 +20,22 @@ from app.core.logging import get_logger
 from app.core.errors import NotFoundError, ValidationError, to_http_exception
 from app.knowledge.service import get_knowledge_service
 from app.api.v1.team_access import visible_repositories
+from app.api.v1.repository_preflight import (
+    RepositoryPreflightRequest, RepositoryPreflightResponse,
+    RepositoryPreflightError, check_github_repository,
+)
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 logger = get_logger("api.repositories")
 _HOSTED_GITHUB_URL = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/?", re.IGNORECASE)
+
+
+@router.post("/preflight", response_model=RepositoryPreflightResponse)
+async def preflight_repository(data: RepositoryPreflightRequest):
+    try:
+        return await check_github_repository(data)
+    except RepositoryPreflightError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
 
 
 def _validate_hosted_source(url: str | None, path: str | None) -> None:
