@@ -4,7 +4,7 @@ import pytest
 
 from app.api.v1.auth import SESSION_COOKIE
 from app.db.engine import get_session_factory
-from app.db.models import RepositoryModel
+from app.db.models import JobModel, RepositoryModel
 from app.demo import DEMO_REPOSITORY_ID
 from app.demo import ensure_demo_repository
 from app.db.models import FileModel, SymbolModel
@@ -73,8 +73,18 @@ async def test_demo_seed_indexes_real_files_and_symbols(app, monkeypatch):
         assert "app/service.py" in paths
         assert await session.scalar(select(func.count(SymbolModel.id)).where(
             SymbolModel.repository_id == DEMO_REPOSITORY_ID)) == repo.symbol_count
+        job = await session.scalar(select(JobModel).where(
+            JobModel.repository_id == DEMO_REPOSITORY_ID,
+            JobModel.job_type == "indexing",
+        ))
+        assert job.status == "completed"
+        assert job.completed_at is not None
 
     await ensure_demo_repository()
     async with get_session_factory()() as session:
         assert await session.scalar(select(func.count(RepositoryModel.id)).where(
             RepositoryModel.id == DEMO_REPOSITORY_ID)) == 1
+        assert await session.scalar(select(func.count(JobModel.id)).where(
+            JobModel.repository_id == DEMO_REPOSITORY_ID,
+            JobModel.job_type == "indexing",
+        )) == 1

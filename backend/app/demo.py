@@ -2,8 +2,10 @@
 
 from pathlib import Path
 
+from sqlalchemy import select
+
 from app.db.engine import get_session_factory
-from app.db.models import RepositoryModel
+from app.db.models import JobModel, RepositoryModel
 from app.ingestion.pipeline import IngestionPipeline
 
 DEMO_REPOSITORY_ID = "00000000-0000-4000-8000-000000000001"
@@ -31,5 +33,20 @@ async def ensure_demo_repository() -> None:
         elif repo.path != str(DEMO_REPOSITORY_PATH):
             repo.path = str(DEMO_REPOSITORY_PATH)
             await session.commit()
-        if repo.status != "indexed":
-            await IngestionPipeline(DEMO_REPOSITORY_ID, session).run()
+        completed_index = (await session.execute(
+            select(JobModel.id).where(
+                JobModel.repository_id == DEMO_REPOSITORY_ID,
+                JobModel.job_type == "indexing",
+                JobModel.status == "completed",
+            ).limit(1)
+        )).scalar_one_or_none()
+        if repo.status != "indexed" or completed_index is None:
+            job = JobModel(
+                repository_id=DEMO_REPOSITORY_ID,
+                job_type="indexing",
+                status="pending",
+                progress=0.0,
+            )
+            session.add(job)
+            await session.commit()
+            await IngestionPipeline(DEMO_REPOSITORY_ID, session).run(job_id=job.id)
