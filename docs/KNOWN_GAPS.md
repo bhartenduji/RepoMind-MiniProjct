@@ -6,7 +6,7 @@
 
 - The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
 - The backend's default database is SQLite. A documented backup/restore runbook now exists, but the Azure backup schedule, retention policy, and disposable-environment restore drill still need to be executed before production use.
-- Azure backend was redeployed and verified on `6d2356c`; the public health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. Login, demo-repository browsing, private-repository indexing, diagrams, and reports still need a separate user-journey check after each frontend or backend change.
+- Azure backend was redeployed and verified on `6d2356c`; the public health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. GitHub login, demo-repository browsing, its topology graph, and its report page were checked in the live browser. Private-repository indexing, report export, and broader diagram views still need live checks.
 - The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
 ## Security and operations
@@ -28,6 +28,6 @@
 
 ## Release evidence still needed
 
-1. Redeploy the current GitHub main commit to Azure and confirm the exact running revision, health, login, demo repository, private repository access, indexing, diagrams, and reports.
+1. Confirm private repository access and a fresh indexing run on Azure, exercise report export and other diagram views, and repeat the journey after later runtime changes.
 2. Run backup and restore, load, and isolation exercises against a disposable environment with production-like settings.
 3. Pilot onboarding and PR analysis with external teams, record failure cases, and evaluate whether outputs are accurate and useful.

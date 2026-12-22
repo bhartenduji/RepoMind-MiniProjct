@@ -24,7 +24,7 @@
 
 ## Deployment status (2026-12-22)
 
-Azure backend was redeployed from GitHub `main` and verified on `6d2356c`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. Separate user-journey checks for login, demo-repository browsing, private-repository indexing, diagrams, and reports remain release evidence to collect after frontend or backend changes.
+Azure backend was redeployed from GitHub `main` and verified on `6d2356c`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. A live GitHub sign-in reached the workspace; Repository Explorer listed 12 indexed repositories, including Atlas Notes (Demo). The demo showed 6 files and 23 AST symbols. Its architecture topology rendered 3 subsystems, 4 connections, and 35 components. Its report page loaded with summary, section navigation, and PDF download control. Private-repository access, fresh indexing, and report export still need separate end-to-end checks.
 
 ## Next product gates
 
