@@ -35,8 +35,9 @@ async def test_failed_password_attempts_are_limited_and_expire(client, monkeypat
 
     factory = get_session_factory()
     async with factory() as session:
-        row = (await session.scalars(select(AuthRateLimit))).one()
-        assert email not in row.key
+        rows = (await session.scalars(select(AuthRateLimit))).all()
+        assert len(rows) == 2
+        row = next(item for item in rows if email not in item.key)
         assert row.attempts == 5
         await session.execute(update(AuthRateLimit).values(window_start=int(time.time()) - 901))
         await session.commit()

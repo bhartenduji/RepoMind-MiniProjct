@@ -15,6 +15,12 @@ LOGIN_WINDOW_SECONDS = 15 * 60
 MAX_FAILURES = 5
 EMAIL_WINDOW_SECONDS = 60 * 60
 MAX_EMAILS = 6
+IP_LOGIN_WINDOW_SECONDS = 15 * 60
+MAX_IP_LOGIN_FAILURES = 30
+IP_EMAIL_WINDOW_SECONDS = 60 * 60
+MAX_IP_EMAILS = 30
+REGISTRATION_WINDOW_SECONDS = 60 * 60
+MAX_REGISTRATIONS = 10
 
 
 async def _check_limit(session: AsyncSession, key: str, window: int, maximum: int, message: str) -> None:
@@ -62,6 +68,33 @@ async def check_code_requests(session: AsyncSession, key: str) -> None:
 
 async def record_code_request(session: AsyncSession, key: str) -> None:
     await _record_attempt(session, key, EMAIL_WINDOW_SECONDS)
+
+
+async def check_ip_login_attempts(session: AsyncSession, key: str) -> None:
+    await _check_limit(session, key, IP_LOGIN_WINDOW_SECONDS, MAX_IP_LOGIN_FAILURES,
+                       "Too many sign-in attempts from this network. Try again in 15 minutes.")
+
+
+async def record_ip_failed_login(session: AsyncSession, key: str) -> None:
+    await _record_attempt(session, key, IP_LOGIN_WINDOW_SECONDS)
+
+
+async def check_ip_code_requests(session: AsyncSession, key: str) -> None:
+    await _check_limit(session, key, IP_EMAIL_WINDOW_SECONDS, MAX_IP_EMAILS,
+                       "Too many email code requests from this network. Try again later.")
+
+
+async def record_ip_code_request(session: AsyncSession, key: str) -> None:
+    await _record_attempt(session, key, IP_EMAIL_WINDOW_SECONDS)
+
+
+async def check_registrations(session: AsyncSession, key: str) -> None:
+    await _check_limit(session, key, REGISTRATION_WINDOW_SECONDS, MAX_REGISTRATIONS,
+                       "Too many registrations from this network. Try again later.")
+
+
+async def record_registration(session: AsyncSession, key: str) -> None:
+    await _record_attempt(session, key, REGISTRATION_WINDOW_SECONDS)
 
 
 async def clear_login_attempts(session: AsyncSession, key: str) -> None:

@@ -12,7 +12,7 @@
 ## Security and operations
 
 - Authentication, OAuth sign-in, sessions, role approval, team sharing, and repository access checks are implemented. A broader tenant isolation review and security test pass are still required before organizational rollout.
-- Hosted password sign-in now requires a correct password and an emailed code before session creation. Shared database counters limit failed password attempts and email code sends per address. IP-wide abuse limits, registration limits, and OAuth callback limits remain to be implemented and tested.
+- Hosted password sign-in now requires a correct password and an emailed code before session creation. Shared database counters limit failed password attempts and email code sends per address, plus network-wide password, OTP, and public-registration abuse limits. OAuth callback-specific throttling remains to be implemented and tested.
 - Repository access tokens are stored in the repository database. Define at-rest encryption, rotation, and revocation handling before accepting organization secrets at scale.
 - Team access changes and proposal decisions have recorded actors. Other sensitive actions still need a consistent audit trail with retention and access rules.
 - Docker verification has network-disabled, short-lived containers on the Azure deployment. Run a dedicated container escape and resource exhaustion review before treating it as a multi-tenant isolation boundary.

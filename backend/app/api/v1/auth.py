@@ -30,7 +30,9 @@ from app.db.auth_models import AuthSession, AuthUser, EmailChallenge, RoleDecisi
 from app.db.engine import get_session
 from app.api.v1.auth_rate_limit import (
     check_code_requests, check_login_attempts, clear_login_attempts,
-    record_code_request, record_failed_login,
+    record_code_request, record_failed_login, check_ip_login_attempts,
+    record_ip_failed_login, check_ip_code_requests, record_ip_code_request,
+    check_registrations, record_registration,
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -102,6 +104,13 @@ def _env_path() -> Path:
 
 def _signature(settings: Settings, value: str) -> str:
     return hmac.new((settings.auth_secret or "").encode(), value.encode(), hashlib.sha256).hexdigest()
+
+
+def _client_limit_key(settings: Settings, request: Request, purpose: str) -> str:
+    # Only use the direct socket peer. Forwarded headers are user-controlled unless
+    # the deployment explicitly terminates traffic in a trusted proxy.
+    address = request.client.host if request.client else "unknown"
+    return _signature(settings, f"{purpose}:{address}")
 
 
 def _origin(settings: Settings) -> str:
@@ -814,6 +823,8 @@ async def email_register(
         raise HTTPException(403, "Use GitHub, Google, or an email code to verify an allowlisted address.")
 
     if settings.auth_open_registration:
+        registration_key = _client_limit_key(settings, request, "registration")
+        await check_registrations(session, registration_key)
         if not _providers(settings)["email_otp"]:
             raise HTTPException(503, "Email verification must be configured before public registration.")
         if not payload.code:
@@ -837,6 +848,8 @@ async def email_register(
         password_hash=_hash_password(payload.password),
         requested_role=payload.requested_role if payload.requested_role != "developer" else None,
     )
+    if settings.auth_open_registration:
+        await record_registration(session, registration_key)
     await _issue_session(response, request, session, settings, email, "email")
     return {"user": _user_payload(email, "email", user)}
 
@@ -857,11 +870,14 @@ async def email_login(
         raise HTTPException(422, "Enter a valid personal or work email address.")
 
     limit_key = _signature(settings, f"password-login:{email}")
+    ip_limit_key = _client_limit_key(settings, request, "password-login")
     await check_login_attempts(session, limit_key)
+    await check_ip_login_attempts(session, ip_limit_key)
     user = await _find_user(session, email)
     valid_pw = _verify_password(payload.password, user.password_hash if user else None)
     if not user or not valid_pw or not _allowed(settings, email) or not user.is_active:
         await record_failed_login(session, limit_key)
+        await record_ip_failed_login(session, ip_limit_key)
         if user and not user.password_hash and valid_pw is False:
             raise HTTPException(
                 401,
@@ -878,6 +894,7 @@ async def email_login(
     await session.commit()
     await _issue_session(response, request, session, settings, email, "email")
     await clear_login_attempts(session, limit_key)
+    await clear_login_attempts(session, ip_limit_key)
     return {"user": _user_payload(email, "email", user)}
 
 
@@ -896,10 +913,13 @@ async def email_login_verify(
     if not _valid_email(email):
         raise HTTPException(422, "Enter a valid email address.")
     limit_key = _signature(settings, f"password-login:{email}")
+    ip_limit_key = _client_limit_key(settings, request, "password-login")
     await check_login_attempts(session, limit_key)
+    await check_ip_login_attempts(session, ip_limit_key)
     user = await _find_user(session, email)
     if not user or not _verify_password(payload.password, user.password_hash) or not user.is_active or not _allowed(settings, email):
         await record_failed_login(session, limit_key)
+        await record_ip_failed_login(session, ip_limit_key)
         raise HTTPException(401, "Invalid email or password.")
     now = int(time.time())
     consumed = await session.execute(delete(EmailChallenge).where(
@@ -920,6 +940,7 @@ async def email_login_verify(
     await session.commit()
     await _issue_session(response, request, session, settings, email, "email")
     await clear_login_attempts(session, limit_key)
+    await clear_login_attempts(session, ip_limit_key)
     return {"user": _user_payload(email, "email", user)}
 
 
@@ -954,7 +975,10 @@ async def email_start(payload: EmailInput, request: Request, session: AsyncSessi
         raise HTTPException(422, "Enter a valid email address.")
     if not _allowed(settings, email):
         return {"accepted": True}
+    ip_limit_key = _client_limit_key(settings, request, "email-code")
+    await check_ip_code_requests(session, ip_limit_key)
     await _start_email_challenge(settings, session, email)
+    await record_ip_code_request(session, ip_limit_key)
     return {"accepted": True}
 
 
