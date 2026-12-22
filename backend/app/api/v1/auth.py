@@ -51,11 +51,13 @@ class VerifyInput(EmailInput):
 class EmailRegisterInput(EmailInput):
     password: str = Field(min_length=8, max_length=128)
     name: str | None = Field(default=None, max_length=120)
-    requested_role: Literal["developer", "team_lead", "admin"] = "developer"
+    # New accounts can never self-assign elevated privileges.  Team Lead access
+    # must be requested and approved by an existing workspace administrator.
+    requested_role: Literal["developer", "team_lead"] = "developer"
 
 
 class RoleRequestInput(BaseModel):
-    requested_role: Literal["team_lead", "admin"]
+    requested_role: Literal["team_lead"]
 
 
 class RoleDecisionInput(RoleRequestInput):
@@ -68,6 +70,10 @@ class AccountRoleInput(BaseModel):
 
 class AccountActiveInput(BaseModel):
     active: bool
+
+
+class ProfileUpdateInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
 
 
 class EmailLoginInput(EmailInput):
@@ -375,6 +381,23 @@ async def _access_user(request: Request, session: AsyncSession, *, admin: bool =
     if admin and _effective_role(user, settings) != "admin":
         raise HTTPException(403, "Administrator access is required.")
     return user
+
+
+@router.get("/profile")
+async def get_profile(request: Request, session: AsyncSession = Depends(get_session)):
+    user = await _access_user(request, session)
+    identity = await current_session(request, session)
+    return _user_payload(identity.email, identity.provider, user)
+
+
+@router.patch("/profile")
+async def update_profile(payload: ProfileUpdateInput, request: Request,
+                         session: AsyncSession = Depends(get_session)):
+    user = await _access_user(request, session)
+    user.name = payload.name.strip()
+    await session.commit()
+    identity = await current_session(request, session)
+    return _user_payload(identity.email, identity.provider, user)
 
 
 @router.post("/access/request")

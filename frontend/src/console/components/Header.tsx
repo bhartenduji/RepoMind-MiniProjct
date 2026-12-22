@@ -18,6 +18,7 @@ import { api } from '../services/api';
 import { RepositoryItem } from '../types';
 import { REPO_SYNC_EVENT, RepoSyncDetail, notifyRepoSync } from '../services/repoSync';
 import type { AuthStatus } from '../landing/SignIn';
+import { fetchJson } from '../services/transport';
 
 interface HeaderProps {
   mobileNavOpen: boolean;
@@ -47,6 +48,9 @@ export const Header: React.FC<HeaderProps> = ({
   const [loading, setLoading] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const selectedRepoIdRef = useRef<string>(selectedRepoId);
@@ -352,8 +356,9 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setProfileName(auth.user?.name || '');
+                  setProfileOpen(true);
                   setAccountOpen(false);
-                  onOpenAuth?.();
                 }}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl text-xs font-medium hover:bg-[#ebe6dc] dark:hover:bg-workspace-active transition text-left"
               >
@@ -374,6 +379,15 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>Sign out</span>
                 </button>
               )}
+            </div>
+          )}
+          {profileOpen && auth?.user && (
+            <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl border border-[#dcd5c8] dark:border-workspace-line bg-[#f7f5f0] dark:bg-workspace-surface text-[#231f1c] dark:text-workspace-ink shadow-2xl p-4 z-50">
+              <div className="flex items-center justify-between mb-3"><strong>Account settings</strong><button type="button" onClick={() => setProfileOpen(false)} aria-label="Close account settings">×</button></div>
+              <label className="block text-xs font-semibold mb-2">Display name<input className="w-full mt-1 rounded-lg border p-2 bg-transparent" value={profileName} onChange={e => setProfileName(e.target.value)} maxLength={120}/></label>
+              <div className="text-xs opacity-75 mb-2">Verified email: {auth.user.email}</div>
+              <div className="text-xs font-semibold mb-3">Role: <span className="uppercase tracking-wide">{auth.user.role || 'developer'}</span> <span className="opacity-60">(managed by Admin)</span></div>
+              <button type="button" className="w-full rounded-lg bg-cyan-500 text-white py-2 font-semibold disabled:opacity-50" disabled={profileBusy || !profileName.trim()} onClick={async () => { setProfileBusy(true); try { await fetchJson('/auth/profile', {method:'PATCH', body:JSON.stringify({name: profileName.trim()})}); setProfileOpen(false); window.location.reload(); } finally { setProfileBusy(false); } }}>{profileBusy ? 'Saving…' : 'Save name'}</button>
             </div>
           )}
         </div>
