@@ -41,10 +41,36 @@ interface ArchExplorerProps {
   selectedRepoId: string;
 }
 
+function focusedErDiagram(chart: string, table: string): string {
+  if (!table || !chart.trim().startsWith('erDiagram')) return chart;
+  const lines = chart.split('\n');
+  const links = lines.filter(line => /^\s*\w+\s+\S*--\S*\s+\w+\s*:/.test(line));
+  const relevant = links.filter(line => {
+    const parts = line.trim().split(/\s+/);
+    return parts[0] === table || parts[2] === table;
+  });
+  const included = new Set([table]);
+  for (const line of relevant) {
+    const parts = line.trim().split(/\s+/);
+    included.add(parts[0]);
+    included.add(parts[2]);
+  }
+  const output = ['erDiagram', ...relevant];
+  let collecting = false;
+  for (const line of lines.slice(1)) {
+    const opening = line.match(/^\s*(\w+)\s*\{$/);
+    if (opening) collecting = included.has(opening[1]);
+    if (collecting) output.push(line);
+    if (/^\s*\}$/.test(line)) collecting = false;
+  }
+  return output.join('\n');
+}
+
 export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepoId }) => {
   const [archData, setArchData] = useState<RepositoryArchitectureResponse | null>(null);
   const [intelData, setIntelData] = useState<ArchitectureAnalysisResponse | null>(null);
   const [erData, setErData] = useState<DatabaseSchemaResult | null>(null);
+  const [selectedErTable, setSelectedErTable] = useState('');
   const [routesData, setRoutesData] = useState<ApiRouteCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +111,7 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
       }
       if (erRes.status === 'fulfilled') {
         setErData(erRes.value);
+        setSelectedErTable('');
       }
       if (routesRes.status === 'fulfilled') {
         setRoutesData(routesRes.value);
@@ -238,6 +265,13 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
       </div>
     );
   };
+
+  const erDefaultTable = erData?.mermaid_er.match(/^\s*(\w+)\s+\S*--\S*\s+\w+\s*:/m)?.[1]
+    || erData?.entities[0]?.table_name.replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase() || '';
+  const erFocus = selectedErTable || (erData && erData.tables_count > 20 ? erDefaultTable : '__all__');
+  const erChart = erFocus === '__all__'
+    ? erData?.mermaid_er || ''
+    : focusedErDiagram(erData?.mermaid_er || '', erFocus);
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
@@ -669,8 +703,22 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
                   )}
                 </div>
 
+                {erData && erData.tables_count > 20 && (
+                  <div className="mb-3 flex flex-wrap items-center gap-2 text-xs rm-muted">
+                    <label htmlFor="er-table-focus" className="font-semibold rm-ink">Focus on a table</label>
+                    <select id="er-table-focus" value={erFocus} onChange={event => setSelectedErTable(event.target.value)}
+                      className="max-w-full rounded-lg border border-[var(--line)] bg-[var(--solid)] px-3 py-2 rm-ink">
+                      {erData.entities.map(entity => {
+                        const key = entity.table_name.replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+                        return <option key={entity.table_name} value={key}>{entity.table_name}</option>;
+                      })}
+                      <option value="__all__">All {erData.tables_count} tables (overview)</option>
+                    </select>
+                    <span>Showing this table and its direct relationships. Choose All tables for the complete diagram.</span>
+                  </div>
+                )}
                 <SpatialDiagram>
-                  <MermaidViewer chart={erData?.mermaid_er || ''} title="Database Relational ER Diagram" defaultShowLegend={false} />
+                  <MermaidViewer chart={erChart} title="Database Relational ER Diagram" defaultShowLegend={false} />
                 </SpatialDiagram>
               </div>
 
