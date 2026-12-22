@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   GitFork,
   Layers,
@@ -41,6 +41,15 @@ interface ArchExplorerProps {
   selectedRepoId: string;
 }
 
+type ArchitectureTab = 'full_graph' | 'level_overview' | 'level_modules' | 'level_dependencies' | 'level_symbols' | 'level_er' | 'level_api';
+
+function dataKind(tab: ArchitectureTab): 'graph' | 'analysis' | 'er' | 'routes' {
+  if (tab === 'full_graph' || tab === 'level_symbols') return 'graph';
+  if (tab === 'level_er') return 'er';
+  if (tab === 'level_api') return 'routes';
+  return 'analysis';
+}
+
 function focusedErDiagram(chart: string, table: string): string {
   if (!table || !chart.trim().startsWith('erDiagram')) return chart;
   const lines = chart.split('\n');
@@ -76,9 +85,10 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
   const [error, setError] = useState<string | null>(null);
 
   // Active Architecture Level Tab (Defaults to Full Repository Topology Graph)
-  const [activeTab, setActiveTab] = useState<
-    'full_graph' | 'level_overview' | 'level_modules' | 'level_dependencies' | 'level_symbols' | 'level_er' | 'level_api'
-  >('full_graph');
+  const [activeTab, setActiveTab] = useState<ArchitectureTab>('full_graph');
+  const loaded = useRef(new Set<string>());
+  const requestId = useRef(0);
+  const loadedRepo = useRef('');
 
   // Search & Filters for Symbol Tree
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -86,50 +96,63 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
   const [selectedNode, setSelectedNode] = useState<ArchitectureNode | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
 
-  const loadData = async (repoId: string) => {
+  const loadData = async (repoId: string, tab: ArchitectureTab, force = false) => {
     if (!repoId) return;
+    const kind = dataKind(tab);
+    const cacheKey = `${repoId}:${kind}`;
+    const currentRequest = ++requestId.current;
+    if (!force && loaded.current.has(cacheKey)) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const [archRes, intelRes, erRes, routesRes] = await Promise.allSettled([
-        api.repositories.architecture(repoId),
-        api.intelligence.architecture(repoId),
-        api.repositories.erDiagram(repoId),
-        api.repositories.routes(repoId),
-      ]);
-
-      if (archRes.status === 'fulfilled') {
-        setArchData(archRes.value);
-        if (archRes.value.nodes.length > 0) {
-          const rootNode = archRes.value.nodes.find((n) => n.label === 'Repository') || archRes.value.nodes[0];
+      if (kind === 'graph') {
+        const graph = await api.repositories.architecture(repoId);
+        if (currentRequest !== requestId.current) return;
+        setArchData(graph);
+        if (graph.nodes.length > 0) {
+          const rootNode = graph.nodes.find((n) => n.label === 'Repository') || graph.nodes[0];
           setSelectedNode(rootNode);
           setExpandedNodes(new Set([rootNode.id]));
         }
-      }
-      if (intelRes.status === 'fulfilled') {
-        setIntelData(intelRes.value);
-      }
-      if (erRes.status === 'fulfilled') {
-        setErData(erRes.value);
+      } else if (kind === 'analysis') {
+        const analysis = await api.intelligence.architecture(repoId);
+        if (currentRequest !== requestId.current) return;
+        setIntelData(analysis);
+      } else if (kind === 'er') {
+        const diagram = await api.repositories.erDiagram(repoId);
+        if (currentRequest !== requestId.current) return;
+        setErData(diagram);
         setSelectedErTable('');
+      } else {
+        const routes = await api.repositories.routes(repoId);
+        if (currentRequest !== requestId.current) return;
+        setRoutesData(routes);
       }
-      if (routesRes.status === 'fulfilled') {
-        setRoutesData(routesRes.value);
-      }
-      const unavailable = [archRes, intelRes, erRes, routesRes].find(result => result.status === 'rejected');
-      if (unavailable?.status === 'rejected') setError(unavailable.reason?.message || 'Could not load architecture data.');
+      loaded.current.add(cacheKey);
     } catch (err: any) {
-      setError(err.message || 'Failed to load architecture models');
+      if (currentRequest === requestId.current) setError(err.message || 'Failed to load architecture data');
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (selectedRepoId) {
-      loadData(selectedRepoId);
+    if (loadedRepo.current !== selectedRepoId) {
+      loadedRepo.current = selectedRepoId;
+      loaded.current.clear();
+      setArchData(null);
+      setIntelData(null);
+      setErData(null);
+      setRoutesData(null);
+      setSelectedNode(null);
     }
-  }, [selectedRepoId]);
+    loadData(selectedRepoId, activeTab);
+    return () => { requestId.current++; };
+  }, [selectedRepoId, activeTab]);
 
   const toggleExpand = (nodeId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -295,7 +318,7 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
             </div>
           )}
           <button
-            onClick={() => selectedRepoId && loadData(selectedRepoId)}
+            onClick={() => selectedRepoId && loadData(selectedRepoId, activeTab, true)}
             disabled={loading}
             className="btn-secondary !py-1.5 !px-3.5 text-xs font-mono"
           >

@@ -205,36 +205,41 @@ class Neo4jGraphStore(GraphStore):
 
     async def query_subgraph(self, root_id: str, max_depth: int = 2) -> GraphQueryResult:
         async def read_subgraph(tx) -> GraphQueryResult:
-            root = await tx.run("MATCH (n:Node {id: $id}) RETURN n.id AS id", id=root_id)
-            if not await root.single():
+            root = await tx.run("MATCH (n:Node {id: $id}) RETURN labels(n) AS labels", id=root_id)
+            root_record = await root.single()
+            if not root_record:
                 return GraphQueryResult()
 
-            visited = {root_id}
-            frontier = {root_id}
-            # Expand each node once instead of enumerating all paths through dense graphs.
-            for _ in range(max_depth):
-                result = await tx.run(
-                    """
-                    UNWIND $frontier AS id
-                    MATCH (:Node {id: id})--(neighbor:Node)
-                    RETURN DISTINCT neighbor.id AS id
-                    """,
-                    frontier=list(frontier),
+            is_repository = "Repository" in root_record["labels"]
+            if is_repository:
+                # The repository_id index gives the complete repository graph without
+                # repeatedly traversing dense dependency and symbol connections.
+                node_result = await tx.run(
+                    """MATCH (n:Node {repository_id: $repository_id})
+                    RETURN n.id AS id, labels(n) AS labels, properties(n) AS properties""",
+                    repository_id=root_id,
                 )
-                frontier = {record["id"] async for record in result} - visited
-                if not frontier:
-                    break
-                visited.update(frontier)
-
-            ids = list(visited)
-            node_result = await tx.run(
-                """
-                UNWIND $ids AS id
-                MATCH (n:Node {id: id})
-                RETURN n.id AS id, labels(n) AS labels, properties(n) AS properties
-                """,
-                ids=ids,
-            )
+            else:
+                visited = {root_id}
+                frontier = {root_id}
+                for _ in range(max_depth):
+                    result = await tx.run(
+                        """UNWIND $frontier AS id
+                        MATCH (:Node {id: id})--(neighbor:Node)
+                        RETURN DISTINCT neighbor.id AS id""",
+                        frontier=list(frontier),
+                    )
+                    frontier = {record["id"] async for record in result} - visited
+                    if not frontier:
+                        break
+                    visited.update(frontier)
+                ids = list(visited)
+                node_result = await tx.run(
+                    """UNWIND $ids AS id
+                    MATCH (n:Node {id: id})
+                    RETURN n.id AS id, labels(n) AS labels, properties(n) AS properties""",
+                    ids=ids,
+                )
             nodes = []
             async for record in node_result:
                 properties = record["properties"]
@@ -242,16 +247,22 @@ class Neo4jGraphStore(GraphStore):
                 label = next((name for name in record["labels"] if name != "Node"), "Node")
                 nodes.append(GraphNode(id=record["id"], label=label, properties=properties))
 
-            edge_result = await tx.run(
-                """
-                UNWIND $ids AS id
-                MATCH (source:Node {id: id})-[r]->(target:Node)
-                WHERE target.id IN $ids
-                RETURN source.id AS source, target.id AS target,
-                       type(r) AS relationship, properties(r) AS properties
-                """,
-                ids=ids,
-            )
+            if is_repository:
+                edge_result = await tx.run(
+                    """MATCH (source:Node {repository_id: $repository_id})-[r]->(target:Node {repository_id: $repository_id})
+                    RETURN source.id AS source, target.id AS target,
+                           type(r) AS relationship, properties(r) AS properties""",
+                    repository_id=root_id,
+                )
+            else:
+                edge_result = await tx.run(
+                    """UNWIND $ids AS id
+                    MATCH (source:Node {id: id})-[r]->(target:Node)
+                    WHERE target.id IN $ids
+                    RETURN source.id AS source, target.id AS target,
+                           type(r) AS relationship, properties(r) AS properties""",
+                    ids=ids,
+                )
             edges = [
                 GraphEdge(
                     source_id=record["source"], target_id=record["target"],
