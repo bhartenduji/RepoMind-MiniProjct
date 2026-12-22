@@ -1,61 +1,32 @@
-# RepoMind — Known Gaps
+# RepoMind — current gaps
 
-**Date:** 2026-10-19  
-**Status:** Active — updated during implementation
+**Updated:** 2026-12-22. This document distinguishes implemented capabilities from release gates. See [PRODUCT_EXECUTION_STATUS.md](PRODUCT_EXECUTION_STATUS.md) for the GitHub main and Azure deployment gap.
 
----
+## Runtime and deployment
 
-## Infrastructure Dependencies
+- The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
+- The backend's default database is SQLite. The Azure database engine, backup schedule, restore procedure, and retention policy have not been independently verified in this release work. Production use needs a tested backup and restore path.
+- Commits after the last verified Azure revision `b4fb144` are on GitHub main but still need deployment and live verification.
+- The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
-| Dependency | Required For | Status | Fallback |
-|---|---|---|---|
-| PostgreSQL | Production persistence | Not verified | SQLite (auto-fallback) |
-| Neo4j | Knowledge graph | Not verified | NetworkX in-memory graph |
-| Docker | Sandboxed execution | Not verified | Report as blocked |
-| GPU | Model training | Not verified | CPU inference (slower) |
-| Git CLI | Repository ingestion | Not verified | GitPython library |
-| Node.js/npm | Frontend build | Not verified | None (required) |
+## Security and operations
 
-## Model Gaps
+- Authentication, OAuth sign-in, sessions, role approval, team sharing, and repository access checks are implemented. A broader tenant isolation review and security test pass are still required before organizational rollout.
+- The authentication endpoints do not have a general server-side rate limiter. Add limits for sign-in, registration, OTP requests, and OAuth callbacks, with shared state if the API runs on multiple instances.
+- Repository access tokens are stored in the repository database. Define at-rest encryption, rotation, and revocation handling before accepting organization secrets at scale.
+- Team access changes and proposal decisions have recorded actors. Other sensitive actions still need a consistent audit trail with retention and access rules.
+- Docker verification has network-disabled, short-lived containers on the Azure deployment. Run a dedicated container escape and resource exhaustion review before treating it as a multi-tenant isolation boundary.
 
-| Model | Status | Gap |
-|---|---|---|
-| Patch Intelligence | To be built | No pre-existing checkpoint; will build architecture + training pipeline |
-| Code Intelligence | To be built | Requires configurable LLM; deterministic utilities first |
-| Bug Analysis | To be built | Heuristic baseline; LLM-enhanced when available |
-| Change Impact | To be built | Graph-based baseline; ML model when training data exists |
-| Architecture Intelligence | To be built | Deterministic graph algorithms first |
-| Retrieval/Embedding | To be built | Configurable embedding model required |
-| Engineering Risk | To be built | Heuristic scoring baseline |
+## Product and evidence
 
-## External Service Gaps
+- A pre-indexed demo repository and model/engine readiness view are implemented on GitHub main. New users still need GitHub App installation for private repository onboarding without personal access tokens.
+- Reports carry index commit and generation provenance. Individual findings still need source location, index snapshot, engine version, and revision linkage.
+- Large architecture graphs need scale tests, stable exports, and readable focus views across repositories of different sizes.
+- PR diff import is implemented, but findings are not yet linked to verification evidence or measured for false positives on a reviewed PR set.
+- The local intelligence capabilities are baselines. The team's high-end model integration remains pending until explicitly authorized; its evaluation and deployment gates are tracked in [model-roadmap.md](model-roadmap.md).
 
-| Service | Status | Impact |
-|---|---|---|
-| GitHub API | No credentials configured | GitHub integration disabled; local repos only |
-| External LLM API | No API keys configured | Code Intelligence, Bug Analysis limited to deterministic mode |
-| Container Registry | Not configured | Custom sandbox images not available |
+## Release evidence still needed
 
-## Dataset Gaps
-
-| Dataset | Status | Impact |
-|---|---|---|
-| Patch classification training data | Not available | Cannot train Patch Intelligence classifier |
-| Code understanding benchmarks | Not available | Cannot evaluate Code Intelligence |
-| Bug analysis ground truth | Not available | Cannot evaluate Bug Analysis |
-| Impact prediction labels | Not available | Cannot train ML impact predictor |
-
-## Known Limitations
-
-1. **No pre-trained models exist** — The workspace was empty. All model training pipelines will be built but models cannot be trained without appropriate datasets.
-2. **LLM-dependent features** require API keys or local model setup to function beyond deterministic baselines.
-3. **Neo4j graph** requires a running Neo4j instance; falls back to in-memory NetworkX (no persistence across restarts).
-4. **Docker sandbox** requires Docker daemon; verification is blocked without it.
-5. **GitHub integration** requires configured OAuth/PAT tokens.
-
-## Security Gaps
-
-- [ ] Authentication system not yet implemented
-- [ ] Rate limiting not yet implemented
-- [ ] CORS configuration needs environment-specific tuning
-- [ ] Container security policies need Docker availability to test
+1. Redeploy the current GitHub main commit to Azure and confirm the exact running revision, health, login, demo repository, private repository access, indexing, diagrams, and reports.
+2. Run backup and restore, load, and isolation exercises against a disposable environment with production-like settings.
+3. Pilot onboarding and PR analysis with external teams, record failure cases, and evaluate whether outputs are accurate and useful.
