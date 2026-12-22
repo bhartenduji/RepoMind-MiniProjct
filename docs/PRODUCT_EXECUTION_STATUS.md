@@ -1,6 +1,6 @@
 # RepoMind product work
 
-## Available now
+## Implemented on GitHub main
 
 - A bundled, fictional Atlas Notes repository is indexed on hosted startup and visible to every signed-in user. It is read only. Users can inspect its files, architecture, and reports before connecting their own code.
 - The Settings page lists each installed capability's runtime status, version, method, supported languages, required inputs, known limitations, and last invocation in the current server run. Evaluation metrics are shown only when an evaluation artifact is installed; a smoke check is not presented as a quality score.
@@ -9,6 +9,10 @@
 - Reports now distinguish generation time from the indexed commit, index status, and index completion time. The demo repository records a completed indexing job.
 - The Add Repository dialog checks GitHub access, the selected or default branch, primary language, and reported repository size before registration. Direct API clients can still register without this optional preflight.
 - Team membership and repository share changes create audit events that team leads can inspect in the People workspace. Administrator role decisions already have their own decision history.
+
+## Deployment status (2026-12-22)
+
+Azure was verified on `b4fb144` with database, Neo4j, Docker Sandbox, and FAISS available. The demo indexing record, GitHub preflight, and team access audit are committed to main but still require an Azure redeploy. Azure browser access is unavailable in the current session, and direct SSH to the VM times out on port 22. Recheck the live revision after deployment before treating these newer features as available to users.
 
 ## Next product gates
 

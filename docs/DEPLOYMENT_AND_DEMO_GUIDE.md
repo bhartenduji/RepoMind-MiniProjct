@@ -1,6 +1,6 @@
 # RepoMind Deployment & University Demo Guide
 
-This guide details how to demonstrate RepoMind as an extendable, production-grade Multi-Agent AI Software Engineering Intelligence Platform and deploy it locally or to the cloud.
+This guide details how to demonstrate RepoMind's current prototype and deploy it locally or to the existing Azure VM. Check `PRODUCT_EXECUTION_STATUS.md` before presenting unreleased roadmap features.
 
 ---
 
@@ -48,17 +48,20 @@ This guide details how to demonstrate RepoMind as an extendable, production-grad
 
 ### Redeploy the existing Azure VM
 
-Run these commands on the VM from the RepoMind checkout. The deployment uses the existing root-owned `/etc/repomind/backend.env` for the public hostname and private settings. The Compose project name `repomind` selects the existing database, repository and certificate volumes.
+Run this script through the VM's Azure **Run command → RunShellScript**. It uses the existing `/etc/repomind/backend.env` and preserves the existing database, repository, and certificate volumes. Do not paste credentials into the script.
 
 ```bash
-git pull --ff-only origin main
-sudo docker build -t repomind-verify:v1 backend/sandbox
-sudo install -D -m 0644 backend/sandbox/azure/bridge.py /usr/local/lib/repomind-verify/bridge.py
-sudo install -m 0644 backend/sandbox/azure/repomind-verify*.socket backend/sandbox/azure/repomind-verify*@.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now repomind-verify.socket repomind-verify-health.socket
-sudo docker compose -p repomind --env-file /etc/repomind/backend.env -f docker-compose.yml -f compose.azure.yml --profile neo4j up -d --build
-curl -fsS http://127.0.0.1:8000/api/v1/health
+set -eu
+cd /home/azureuser/repomind
+git -c safe.directory=/home/azureuser/repomind pull --ff-only origin main
+docker compose --env-file /etc/repomind/backend.env \
+  -f docker-compose.yml -f compose.azure.yml --profile neo4j \
+  up -d --no-deps --build backend frontend
+for i in $(seq 1 20); do
+  if curl --silent --fail http://127.0.0.1:8000/api/v1/health; then break; fi
+  sleep 3
+done
+git -c safe.directory=/home/azureuser/repomind rev-parse --short HEAD
 ```
 
 The Azure build packages the publisher's full-precision ONNX encoder and tokenizer for the default MiniLM model. Docker verifies both downloads against pinned checksums. The first search opens the packaged model locally. The standard Sentence Transformers loader can still use the persistent `embedding-cache` volume for other models or if the packaged model fails to load.
