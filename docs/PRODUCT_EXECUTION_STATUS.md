@@ -20,15 +20,16 @@
 - Network-wide abuse limits now add a 30-failure/15-minute password ceiling, a 30-code/hour OTP ceiling, and a 10-registration/hour public-registration ceiling. The network key uses the direct socket peer and does not trust spoofable forwarding headers.
 - OAuth callback attempts are also capped at 20 per network per hour before provider exchange, preventing callback flooding from consuming provider or server resources.
 - `docs/OPERATIONS_RECOVERY_RUNBOOK.md` documents a maintenance-window backup, disposable restore drill, checksum verification, and recovery/rollback sequence without copying secrets into backups.
+- Code review findings now include the source file and line, review rule version, indexed commit when available, and checkout base commit. A proposed diff may target a future revision, so its checkout commit is identified as the base rather than the resulting revision.
 
 ## Deployment status (2026-12-22)
 
-Azure was redeployed from GitHub `main` and verified on `262784c`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. Separate user-journey checks for login, demo-repository browsing, private-repository indexing, diagrams, and reports remain release evidence to collect after frontend or backend changes.
+Azure backend was redeployed from GitHub `main` and verified on `6d2356c`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. Separate user-journey checks for login, demo-repository browsing, private-repository indexing, diagrams, and reports remain release evidence to collect after frontend or backend changes.
 
 ## Next product gates
 
 1. Guided repository onboarding: add GitHub App installation for private repositories without personal access tokens. Common Git clone failures now give specific recovery actions; other indexing failures still need deeper diagnosis.
-2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance is implemented; finding-level provenance remains.
+2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance and code review finding provenance are implemented; other finding and metric families remain.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: connect imported PR findings to impacted code and verification evidence, and measure false positives.
 5. Team readiness: extend audit coverage beyond team access and proposal decisions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.

@@ -48,7 +48,7 @@ This guide details how to demonstrate RepoMind's current prototype and deploy it
 
 ### Redeploy the existing Azure VM
 
-The current GitHub main release is `cbf1d77`. After signing into Azure, run the
+The last verified Azure backend release is `6d2356c`. After signing into Azure, run the
 script below through **VM → Run command → RunShellScript**. It pulls only fast-
 forward changes and prints the exact deployed revision at the end.
 
