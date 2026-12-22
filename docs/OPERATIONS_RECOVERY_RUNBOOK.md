@@ -1,0 +1,78 @@
+# RepoMind operations and recovery runbook
+
+This runbook is for the Azure VM deployment. It is deliberately explicit about the
+SQLite database and Docker-managed volumes used by the current prototype. It does
+not change the running deployment or expose credentials.
+
+## Backup (maintenance window)
+
+Run as `azureuser` from `/home/azureuser/repomind`:
+
+```bash
+set -eu
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+dest="/home/azureuser/repomind-backups/$stamp"
+mkdir -p "$dest"
+
+# Stop writers before copying SQLite and the repository/artifact volumes.
+docker compose --env-file /etc/repomind/backend.env -f docker-compose.yml \
+  -f compose.azure.yml --profile neo4j stop backend
+
+docker run --rm -v repomind-data:/source:ro -v "$dest":/backup alpine \
+  sh -c 'cp -p /source/repomind.db /backup/repomind.db'
+docker run --rm -v repomind-neo4j:/source:ro -v "$dest":/backup alpine \
+  sh -c 'tar -czf /backup/neo4j-data.tgz -C /source .'
+docker run --rm -v repomind-data:/source:ro -v "$dest":/backup alpine \
+  sh -c 'tar -czf /backup/repository-data.tgz -C /source .'
+docker run --rm -v repomind-artifacts:/source:ro -v "$dest":/backup alpine \
+  sh -c 'tar -czf /backup/artifacts.tgz -C /source .'
+sha256sum "$dest"/* > "$dest/SHA256SUMS"
+
+docker compose --env-file /etc/repomind/backend.env -f docker-compose.yml \
+  -f compose.azure.yml --profile neo4j start backend
+echo "Backup created at $dest"
+```
+
+Store the resulting directory in an encrypted, access-controlled backup store.
+Do not copy `/etc/repomind/backend.env` into the backup; rotate secrets separately.
+
+## Restore drill (disposable clone only)
+
+Never restore over production without an approved maintenance window. On a disposable
+VM, verify the archive before extracting:
+
+```bash
+sha256sum -c SHA256SUMS
+mkdir -p /tmp/repomind-restore-check
+tar -xzf neo4j-data.tgz -C /tmp/repomind-restore-check
+tar -xzf repository-data.tgz -C /tmp/repomind-restore-check
+tar -xzf artifacts.tgz -C /tmp/repomind-restore-check
+test -s repomind.db
+test -d /tmp/repomind-restore-check
+```
+
+Start the disposable stack with the restored volumes, then verify:
+
+```bash
+curl --fail http://127.0.0.1:8000/api/v1/health
+docker compose ps
+```
+
+The expected health response has `database`, `neo4j`, `docker_sandbox`, and `faiss`
+set to `available`. Confirm that the Atlas Notes demo remains read-only and that a
+known private repository is visible only to its owner/team before declaring the
+restore successful.
+
+## Recovery and rollback
+
+1. Stop public traffic at the reverse proxy and preserve logs.
+2. Take a fresh backup of the failed state before restoring anything.
+3. Restore the selected database and volume archives on the disposable clone first.
+4. Re-deploy the exact Git commit recorded in the incident (`git rev-parse HEAD`).
+5. Run the health check, authentication smoke test, demo read-only check, private
+   repository permission check, and a sandbox verification test.
+6. Promote the restored stack only after those checks pass; otherwise roll back to
+   the previous image/volume pair.
+
+Retention, off-site replication, restore frequency, and RPO/RTO targets must be set
+by the organization before production customer data is accepted.

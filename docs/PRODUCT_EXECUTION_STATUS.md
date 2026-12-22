@@ -19,6 +19,7 @@
 - Database-backed per-address limits now block password sign-in after five failures in 15 minutes and cap email code sends at six per hour, in addition to the existing 60-second resend delay. Keys are HMAC hashes of email addresses; the counters work across API workers using the same database.
 - Network-wide abuse limits now add a 30-failure/15-minute password ceiling, a 30-code/hour OTP ceiling, and a 10-registration/hour public-registration ceiling. The network key uses the direct socket peer and does not trust spoofable forwarding headers.
 - OAuth callback attempts are also capped at 20 per network per hour before provider exchange, preventing callback flooding from consuming provider or server resources.
+- `docs/OPERATIONS_RECOVERY_RUNBOOK.md` documents a maintenance-window backup, disposable restore drill, checksum verification, and recovery/rollback sequence without copying secrets into backups.
 
 ## Deployment status (2026-12-22)
 
