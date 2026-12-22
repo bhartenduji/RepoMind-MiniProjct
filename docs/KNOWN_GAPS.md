@@ -6,7 +6,7 @@
 
 - The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
 - The backend's default database is SQLite. A documented backup/restore runbook now exists, but the Azure backup schedule, retention policy, and disposable-environment restore drill still need to be executed before production use.
-- Azure was redeployed and verified on `9907c96`; the health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. Login, demo-repository browsing, private-repository indexing, diagrams, and reports still need a separate user-journey check after each frontend or backend change.
+- Azure was redeployed and verified on `262784c`; the health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. Login, demo-repository browsing, private-repository indexing, diagrams, and reports still need a separate user-journey check after each frontend or backend change.
 - The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
 ## Security and operations

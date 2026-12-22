@@ -23,7 +23,7 @@
 
 ## Deployment status (2026-12-22)
 
-Azure was redeployed from GitHub `main` and verified on `9907c96`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. Separate user-journey checks for login, demo-repository browsing, private-repository indexing, diagrams, and reports remain release evidence to collect after frontend or backend changes.
+Azure was redeployed from GitHub `main` and verified on `262784c`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. Separate user-journey checks for login, demo-repository browsing, private-repository indexing, diagrams, and reports remain release evidence to collect after frontend or backend changes.
 
 ## Next product gates
 
