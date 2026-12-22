@@ -69,6 +69,23 @@ function ensureMermaidInit() {
   });
 }
 
+function recoverMissingDiagramBundle(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!/Failed to fetch dynamically imported module|Importing a module script failed/i.test(message)) return false;
+  const key = 'repomind_diagram_bundle_reload';
+  try {
+    const lastReload = Number(sessionStorage.getItem(key) || 0);
+    if (Date.now() - lastReload < 5 * 60 * 1000) return false;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return false;
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set('_rm_refresh', String(Date.now()));
+  window.location.replace(url.toString());
+  return true;
+}
+
 export function sanitizeMermaidChart(chartText: string): string {
   if (!chartText) return '';
   const lines = chartText.split('\n');
@@ -244,7 +261,11 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
         .catch((err) => {
           if (isMounted) {
             console.warn('Mermaid rendering notice:', err);
-            setError('Could not render interactive diagram. Displaying raw specification below.');
+            if (recoverMissingDiagramBundle(err)) return;
+            const missingBundle = /Failed to fetch dynamically imported module|Importing a module script failed/i.test(String(err));
+            setError(missingBundle
+              ? 'A diagram file from this deployment could not load. Reload the page to get the current version.'
+              : 'Could not render interactive diagram. Displaying raw specification below.');
             setLoading(false);
           }
         });
@@ -329,6 +350,9 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
         <div className="w-full space-y-3">
           <div className="p-3 bg-amber-500/10 border border-amber-500/30 text-amber-300 rounded-xl text-xs font-mono">
             {error}
+            {error.includes('Reload the page') && (
+              <button className="ml-3 underline" onClick={() => window.location.reload()}>Reload page</button>
+            )}
           </div>
           <pre className="p-4 bg-[var(--solid)] border border-[var(--line)] rounded-xl font-mono text-xs text-[var(--ink)] overflow-x-auto whitespace-pre">
             {chart}
