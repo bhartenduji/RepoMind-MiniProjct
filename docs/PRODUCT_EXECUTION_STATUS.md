@@ -23,6 +23,7 @@
 - Code review findings now include the source file and line, review rule version, indexed commit when available, and checkout base commit. A proposed diff may target a future revision, so its checkout commit is identified as the base rather than the resulting revision.
 - Repository creation, settings changes, index requests, and removal now create actor-stamped audit records. Owners can inspect the latest 100 events through the repository audit API and recent activity in People & Permissions; records contain changed field names and job IDs but never access tokens or request bodies.
 - Stored repository access tokens now use authenticated encryption. Existing plaintext values migrate transactionally during backend startup; a previous key can be supplied temporarily for rotation. Owners can revoke a stored token through the repository update API.
+- Editors can start indexing a shared repository, but only its owner can replace the stored private-repository token during that request. The owner can also revoke the stored token from People & Permissions.
 
 ## Deployment status (2026-12-23)
 
@@ -31,6 +32,8 @@ Azure backend was redeployed from GitHub `main` and verified on `6d2356c`. The A
 The backend was then rebuilt from GitHub main `c7eadcd` with repository lifecycle audit records. Its first immediate health probe ran while the new container was starting and returned an empty reply. A subsequent public health request returned healthy production status with database, Neo4j, Docker Sandbox, and FAISS available. The signed-in owner could open the new RepoMind audit endpoint (an empty list because no post-deployment action had occurred); requesting the read-only demo repository's audit returned an owner-only denial. Local repository and access tests passed, 12/12.
 
 The frontend was rebuilt from `dfb3f74`. On the live People & Permissions page, selecting the owner-controlled RepoMind repository showed the new Repository activity section and the expected empty-state message. The frontend production build passed locally before deployment.
+
+GitHub main now includes encrypted repository token storage, the owner-facing revoke control, and the editor token-replacement restriction through `8ee3b42`. The subsequent Azure backend Run Command did not return final output in this session; a healthy public endpoint does not establish which commit is running. The frontend revoke control has not been confirmed on Azure. These changes require a revision check and a frontend rebuild on the VM.
 
 ## Next product gates
 
