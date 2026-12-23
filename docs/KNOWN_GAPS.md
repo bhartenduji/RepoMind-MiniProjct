@@ -6,7 +6,7 @@
 
 - The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
 - The backend's default database is SQLite. A documented backup/restore runbook now exists, but the Azure backup schedule, retention policy, and disposable-environment restore drill still need to be executed before production use.
-- Azure backend was redeployed and verified on `6d2356c`; the public health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. GitHub login, demo-repository browsing, its topology graph, and a one-page PDF export were checked in the live browser. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. Private-repository access and other diagram views still need live checks.
+- Azure backend was redeployed and verified on `6d2356c`; the public health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. GitHub login, demo-repository browsing, its topology graph, and a one-page PDF export were checked in the live browser. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. Private-repository access still needs a live check.
 - The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
 ## Security and operations
@@ -28,6 +28,6 @@
 
 ## Release evidence still needed
 
-1. Check private repository access and other diagram views on Azure, and repeat the journey after later runtime changes.
+1. Check private repository access on Azure, and repeat the workspace journey after later runtime changes.
 2. Run backup and restore, load, and isolation exercises against a disposable environment with production-like settings.
 3. Pilot onboarding and PR analysis with external teams, record failure cases, and evaluate whether outputs are accurate and useful.
