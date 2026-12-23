@@ -571,15 +571,17 @@ class ComprehensiveReportGenerator:
         # Escape for HTML embedding or simple conversion
         import html
         escaped_md = html.escape(md_content)
+        escaped_name = html.escape(report.repository_name, quote=True)
 
         return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>RepoMind Technical Report - {report.repository_name}</title>
+  <title>RepoMind Technical Report - {escaped_name}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
   <style>
     body {{
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -659,11 +661,15 @@ class ComprehensiveReportGenerator:
 
   <script>
     document.addEventListener("DOMContentLoaded", function() {{
-      mermaid.initialize({{ startOnLoad: false, theme: 'default' }});
       const rawText = document.getElementById("raw-markdown").value;
-      const html = marked.parse(rawText);
       const container = document.getElementById("content");
-      container.innerHTML = html;
+      if (!window.marked || !window.DOMPurify || !window.mermaid) {{
+        container.textContent = rawText;
+        return;
+      }}
+      mermaid.initialize({{ startOnLoad: false, theme: 'default', securityLevel: 'strict' }});
+      const html = marked.parse(rawText);
+      container.innerHTML = DOMPurify.sanitize(html, {{ USE_PROFILES: {{ html: true }} }});
 
       // Transform code blocks with language-mermaid into divs
       document.querySelectorAll("pre code.language-mermaid").forEach((el) => {{

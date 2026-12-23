@@ -166,6 +166,9 @@ class Item(Base):
         assert html_res.status_code == 200
         assert "<!DOCTYPE html>" in html_res.text
         assert "mermaid.min.js" in html_res.text
+        assert "DOMPurify.sanitize" in html_res.text
+        assert "sandbox allow-scripts" in html_res.headers["content-security-policy"]
+        assert "allow-same-origin" not in html_res.headers["content-security-policy"]
 
         # 4. Test ER diagram endpoint
         er_res = await client.get(f"/api/v1/repositories/{repo_id}/er-diagram")

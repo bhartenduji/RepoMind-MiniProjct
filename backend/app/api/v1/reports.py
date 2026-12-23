@@ -89,7 +89,17 @@ async def get_report_html(
     try:
         report = await generator.generate(repository_id)
         html = generator.to_html(report)
-        return HTMLResponse(content=html)
+        return HTMLResponse(content=html, headers={
+            "Content-Security-Policy": (
+                "sandbox allow-scripts; default-src 'none'; "
+                "script-src https://cdn.jsdelivr.net 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; img-src data:; "
+                "connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
+            ),
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        })
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as exc:
