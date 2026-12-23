@@ -7,6 +7,7 @@ import asyncio
 import httpx
 
 from app.core.config import get_settings
+from app.core.logging import get_logger
 from app.db.engine import get_session
 from app.db.models import RepositoryModel, FileModel, SymbolModel
 from app.reports.engine import ComprehensiveReportGenerator
@@ -17,6 +18,7 @@ from app.knowledge.github_insights import github_insights
 from app.api.v1.team_access import visible_repositories
 
 router = APIRouter(tags=["reports"])
+logger = get_logger("api.reports")
 
 
 @router.get("/repositories/{repository_id}/report", response_model=ComprehensiveRepositoryReport)
@@ -31,8 +33,9 @@ async def get_comprehensive_report(
         return report
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate repository report: {e}")
+    except Exception as exc:
+        logger.exception("Repository report generation failed for %s", repository_id)
+        raise HTTPException(status_code=500, detail="Repository report generation failed.") from exc
 
 
 @router.get("/repositories/{repository_id}/report/markdown", response_class=PlainTextResponse)
@@ -48,8 +51,9 @@ async def get_report_markdown(
         return PlainTextResponse(content=md, media_type="text/markdown")
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as exc:
+        logger.exception("Repository Markdown export failed for %s", repository_id)
+        raise HTTPException(status_code=500, detail="Repository report export failed.") from exc
 
 
 @router.get("/repositories/{repository_id}/report/pdf", response_class=Response)
@@ -88,8 +92,9 @@ async def get_report_html(
         return HTMLResponse(content=html)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as exc:
+        logger.exception("Repository HTML export failed for %s", repository_id)
+        raise HTTPException(status_code=500, detail="Repository report export failed.") from exc
 
 
 @router.get("/projects/{project_id}/health")
