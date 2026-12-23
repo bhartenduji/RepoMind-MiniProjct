@@ -10,6 +10,7 @@ type Member = { id: string; email: string; name: string | null; role: 'developer
 type Repo = { id: string; name: string; status: string; file_count: number; symbol_count: number };
 type Share = { team_id: string; team_name: string; permission: 'viewer' | 'editor' };
 type AuditEvent = { id: string; action: string; actor_id: string; target_id: string; value: string | null; occurred_at: number };
+type RepositoryAuditEvent = { id: string; action: string; actor_id: string; detail: string | null; occurred_at: number };
 type Request = { id: string; email: string; requested_role: Elevated };
 type Account = { id: string; email: string; name: string | null; role: WorkspaceRole; provider: string; is_active: boolean; is_protected: boolean };
 type Access = 'owner' | 'editor' | 'viewer';
@@ -22,6 +23,7 @@ export default function WorkspaceAccess() {
   const [access, setAccess] = useState<Record<string, Access>>({});
   const [shares, setShares] = useState<Share[]>([]);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
+  const [repositoryAudit, setRepositoryAudit] = useState<RepositoryAuditEvent[]>([]);
   const [requests, setRequests] = useState<Request[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [roleEdits, setRoleEdits] = useState<Record<string, WorkspaceRole>>({});
@@ -71,8 +73,15 @@ export default function WorkspaceAccess() {
     void fetchJson<AuditEvent[]>(`/teams/${teamId}/audit`).then(setAudit).catch(cause => setError(String(cause)));
   }, [teamId, members, user?.id]);
   useEffect(() => {
-    if (!repoId || access[repoId] !== 'owner') { setShares([]); return; }
-    void fetchJson<Share[]>(`/teams/repositories/${repoId}/shares`).then(setShares).catch(cause => setError(String(cause)));
+    if (!repoId || access[repoId] !== 'owner') { setShares([]); setRepositoryAudit([]); return; }
+    let active = true;
+    void Promise.all([
+      fetchJson<Share[]>(`/teams/repositories/${repoId}/shares`),
+      fetchJson<RepositoryAuditEvent[]>(`/repositories/${repoId}/audit`),
+    ]).then(([nextShares, nextAudit]) => {
+      if (active) { setShares(nextShares); setRepositoryAudit(nextAudit); }
+    }).catch(cause => { if (active) setError(String(cause)); });
+    return () => { active = false; };
   }, [repoId, access]);
 
   async function act(action: () => Promise<unknown>, success: string) {
@@ -81,7 +90,13 @@ export default function WorkspaceAccess() {
       await action(); await refresh();
       if (teamId) setMembers(await fetchJson<Member[]>(`/teams/${teamId}/members`));
       if (teamId && canManageTeam) setAudit(await fetchJson<AuditEvent[]>(`/teams/${teamId}/audit`));
-      if (repoId && access[repoId] === 'owner') setShares(await fetchJson<Share[]>(`/teams/repositories/${repoId}/shares`));
+      if (repoId && access[repoId] === 'owner') {
+        const [nextShares, nextAudit] = await Promise.all([
+          fetchJson<Share[]>(`/teams/repositories/${repoId}/shares`),
+          fetchJson<RepositoryAuditEvent[]>(`/repositories/${repoId}/audit`),
+        ]);
+        setShares(nextShares); setRepositoryAudit(nextAudit);
+      }
       setMessage(success);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update access.'); }
     finally { setBusy(false); }
@@ -130,6 +145,9 @@ export default function WorkspaceAccess() {
           {selected && access[selected.id] === 'owner' && <><h3>Team shares</h3>{shares.length === 0 && <p>Private to you. No teams have access.</p>}
             {shares.map(share => <div className="rm-access-row" key={share.team_id}><span>{share.team_name}</span><span>{share.permission} <button disabled={busy} onClick={() => void act(() => fetchJson(`/teams/repositories/${repoId}/shares/${share.team_id}`, { method: 'DELETE' }), 'Share removed.')}>Revoke</button></span></div>)}
             <form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson(`/teams/repositories/${repoId}/shares`, { method: 'PUT', body: JSON.stringify({ team_id: shareTeam, permission: sharePermission }) }), 'Repository access updated.'); }}><select aria-label="Team to share with" required value={shareTeam} onChange={event => setShareTeam(event.target.value)}><option value="">Choose a team</option>{teams.filter(team => team.my_role).map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select><select aria-label="Share permission" value={sharePermission} onChange={event => setSharePermission(event.target.value as Share['permission'])}><option value="viewer">Viewer</option><option value="editor">Editor</option></select><button disabled={busy}>Share</button></form>
+            <h3>Repository activity</h3>
+            {repositoryAudit.length === 0 && <p>No repository changes recorded yet.</p>}
+            {repositoryAudit.slice(0, 12).map(event => <div className="rm-access-row" key={event.id}><span>{event.action.replace(/_/g, ' ')}<small>{event.actor_id === user.id ? 'You' : `Account ${event.actor_id.slice(0, 8)}`}{event.detail ? ` · ${event.detail}` : ''}</small></span><small>{new Date(event.occurred_at * 1000).toLocaleString()}</small></div>)}
           </>}
         </section>
         {role !== 'admin' && <section className="rm-access-card"><h2>Role requests</h2><p>Elevated roles need administrator approval. Your existing access stays active during review.</p>{user.requested_role && <p>Pending: {workspaceRoleLabels[user.requested_role]}</p>}
