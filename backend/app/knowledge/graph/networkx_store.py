@@ -149,6 +149,19 @@ class NetworkXGraphStore(GraphStore):
             if not self._graph.has_node(root_id):
                 return GraphQueryResult()
 
+            root_data = self._graph.nodes[root_id]
+            root_repository_id = (
+                root_id if root_data.get("label") == "Repository"
+                else root_data.get("properties", {}).get("repository_id")
+            )
+
+            def same_repository(node_id: str) -> bool:
+                if not root_repository_id:
+                    return True
+                if node_id == root_id:
+                    return True
+                return self._graph.nodes[node_id].get("properties", {}).get("repository_id") == root_repository_id
+
             visited: set[str] = {root_id}
             current_layer: set[str] = {root_id}
 
@@ -159,7 +172,7 @@ class NetworkXGraphStore(GraphStore):
                     succ = set(self._graph.successors(nid))
                     pred = set(self._graph.predecessors(nid))
                     for neighbor in (succ | pred):
-                        if neighbor not in visited:
+                        if neighbor not in visited and same_repository(neighbor):
                             visited.add(neighbor)
                             next_layer.add(neighbor)
                 current_layer = next_layer

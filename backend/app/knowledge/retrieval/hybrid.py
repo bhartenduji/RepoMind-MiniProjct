@@ -11,6 +11,12 @@ from app.knowledge.vector.embeddings import EmbeddingService
 logger = get_logger("knowledge.retrieval.hybrid")
 
 
+def _belongs_to_repository(node: GraphNode, repository_id: str) -> bool:
+    return node.properties.get("repository_id") == repository_id or (
+        node.label == "Repository" and node.id == repository_id
+    )
+
+
 @dataclass
 class EvidenceRecord:
     id: str
@@ -120,10 +126,10 @@ class HybridRetriever:
 
             if node_id:
                 node = await self.graph_store.get_node(node_id)
-                if node:
+                if node and _belongs_to_repository(node, repository_id):
                     nodes_to_examine.append(node)
                     neighbors_res = await self.graph_store.get_neighbors(node_id, direction="both")
-                    nodes_to_examine.extend(neighbors_res.nodes)
+                    nodes_to_examine.extend(n for n in neighbors_res.nodes if _belongs_to_repository(n, repository_id))
             else:
                 # Find matching nodes from query terms
                 query_tokens = [tok.lower() for tok in re.findall(r"\w+", query) if len(tok) >= 3]
@@ -131,6 +137,8 @@ class HybridRetriever:
 
                 scored_nodes: list[tuple[float, GraphNode]] = []
                 for node in subgraph.nodes:
+                    if not _belongs_to_repository(node, repository_id):
+                        continue
                     name = str(node.properties.get("name", "")).lower()
                     path = str(node.properties.get("path", "")).lower()
                     qname = str(node.properties.get("qualified_name", "")).lower()
@@ -246,8 +254,14 @@ class HybridRetriever:
                         continue
                     seen_nodes.add(nid)
 
+                    source_node = await self.graph_store.get_node(nid)
+                    if not source_node or not _belongs_to_repository(source_node, repository_id):
+                        continue
+
                     neighbors = await self.graph_store.get_neighbors(nid, direction="both")
                     for n in neighbors.nodes:
+                        if not _belongs_to_repository(n, repository_id):
+                            continue
                         if n.id in seen_nodes:
                             continue
                         seen_nodes.add(n.id)

@@ -324,6 +324,15 @@ async def test_hybrid_retriever():
         await graph_store.add_edge(GraphEdge(source_id=repo_node.id, target_id=file_node.id, relationship="CONTAINS"))
         await graph_store.add_edge(GraphEdge(source_id=file_node.id, target_id=sym_node.id, relationship="DEFINES"))
         await graph_store.add_edge(GraphEdge(source_id=sym_node.id, target_id=related_node.id, relationship="CALLS"))
+        foreign_node = GraphNode(
+            id="repo-2:private.py", label="File",
+            properties={"path": "private.py", "name": "login", "repository_id": "repo-2",
+                        "signature": "FOREIGN_PRIVATE_SOURCE"},
+        )
+        await graph_store.add_node(foreign_node)
+        await graph_store.add_edge(GraphEdge(source_id=sym_node.id, target_id=foreign_node.id, relationship="CALLS"))
+        scoped_graph = await graph_store.query_subgraph("repo-1", max_depth=10)
+        assert foreign_node.id not in {node.id for node in scoped_graph.nodes}
 
         # 3. Add vector records
         login_text = "def login(user, pass): Authenticates user credentials and returns auth session"
@@ -343,7 +352,13 @@ async def test_hybrid_retriever():
             },
             embedding=login_emb,
         )
-        await vector_store.add_records([rec])
+        foreign_record = VectorRecord(
+            id="repo-2:private.py:chunk", repository_id="repo-2",
+            content="FOREIGN_PRIVATE_SOURCE", content_type="source_code",
+            metadata={"file_path": "private.py", "stable_id": foreign_node.id},
+            embedding=login_emb,
+        )
+        await vector_store.add_records([rec, foreign_record])
 
         # 4. Test Hybrid Retriever
         retriever = HybridRetriever(graph_store, vector_store, emb_service)
@@ -353,11 +368,17 @@ async def test_hybrid_retriever():
         assert len(vec_res.evidence) >= 1
         assert vec_res.evidence[0].symbol == "login"
         assert vec_res.retrieval_mode == "vector_only"
+        assert all(item.repository_id == "repo-1" for item in vec_res.evidence)
+        assert all("FOREIGN_PRIVATE_SOURCE" not in item.content for item in vec_res.evidence)
 
         # Graph only
         g_res = await retriever.graph_only("login authentication", "repo-1", top_k=5)
         assert len(g_res.evidence) >= 1
         assert g_res.retrieval_mode == "graph_only"
+        direct_foreign = await retriever.graph_only("login", "repo-1", node_id=foreign_node.id)
+        assert direct_foreign.evidence == []
+        direct_local = await retriever.graph_only("login", "repo-1", node_id=sym_node.id, top_k=10)
+        assert all("FOREIGN_PRIVATE_SOURCE" not in item.content for item in direct_local.evidence)
 
         # Hybrid retrieval (combines vector hit + graph neighbor expansion)
         hybrid_res = await retriever.retrieve("how does user login work?", "repo-1", mode="hybrid", top_k=5)
@@ -365,6 +386,7 @@ async def test_hybrid_retriever():
         assert hybrid_res.retrieval_mode == "hybrid"
         symbols_found = {e.symbol for e in hybrid_res.evidence}
         assert "login" in symbols_found
+        assert all("FOREIGN_PRIVATE_SOURCE" not in item.content for item in hybrid_res.evidence)
 
 
 @pytest.mark.asyncio
@@ -487,6 +509,10 @@ async def test_retriever_degraded_modes():
             raise RuntimeError("Graph connection dropped")
 
     failing_graph = FailingGraphStore()
+    await failing_graph.add_node(GraphNode(
+        id="repo-y:pipe.py", label="File",
+        properties={"path": "pipe.py", "repository_id": "repo-y"},
+    ))
     retriever2 = HybridRetriever(failing_graph, good_vstore, emb_service)
     res2 = await retriever2.retrieve("data pipeline", "repo-y", mode="hybrid")
     assert res2.degraded is True

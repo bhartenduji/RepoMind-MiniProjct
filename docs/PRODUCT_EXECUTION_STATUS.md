@@ -29,6 +29,7 @@
 - A verified SQLite snapshot script and daily systemd timer are provided for the Azure VM. They retain 14 days of local database copies; Azure installation, off-site replication, and a full-volume restore drill are still pending.
 - The large repository topology now supports a relationship type filter. Primary Flows selects strongest incoming and outgoing links instead of duplicating All Connections, and cycle rings require a directed import/call/dependency cycle instead of a module name heuristic.
 - Repository authorization now recognizes vendor `+json` request bodies as JSON before dispatching an action. Regression checks cover private repository reads and repository-aware analysis, workflow, review, test generation, and verification writes; an unrelated account receives a generic not-found response.
+- Repository graph traversal and hybrid retrieval now reject nodes whose repository identity differs from the requested repository, including direct node lookup and expansion from vector hits. A cross-repository edge fixture verifies that private source does not appear in graph, vector, or hybrid evidence.
 
 ## Deployment status (2026-12-23)
 
