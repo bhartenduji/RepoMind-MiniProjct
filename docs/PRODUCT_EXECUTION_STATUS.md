@@ -27,6 +27,7 @@
 - HTML reports escape the repository title, sanitize rendered Markdown, and run under an opaque-origin browser sandbox. A missing renderer shows plain Markdown instead of inserting untrusted HTML. Report endpoints return generic errors to clients while logging details server-side.
 - Architecture responses identify the indexed commit and index status. Users can export a deterministically ordered JSON snapshot with a checksum, and search results can jump directly to a subsystem with its connections focused.
 - A verified SQLite snapshot script and daily systemd timer are provided for the Azure VM. They retain 14 days of local database copies; Azure installation, off-site replication, and a full-volume restore drill are still pending.
+- The large repository topology now supports a relationship type filter. Primary Flows selects strongest incoming and outgoing links instead of duplicating All Connections, and cycle rings require a directed import/call/dependency cycle instead of a module name heuristic.
 
 ## Deployment status (2026-12-23)
 

@@ -31,6 +31,7 @@ import {
   X
 } from 'lucide-react';
 import { ArchitectureNode, ArchitectureEdge, ArchitectureStatistics } from '../types';
+import { AggregatedEdge, cyclicSubsystems, filterByRelationship, primaryFlows } from './graphPresentation';
 
 export interface FullRepositoryGraphViewerProps {
   nodes: ArchitectureNode[];
@@ -67,17 +68,6 @@ interface VisualNodeCard {
     headerBg: string;
     accent: string;
   };
-}
-
-interface AggregatedEdge {
-  id: string;
-  fromId: string;
-  toId: string;
-  count: number;
-  primaryRel: string;
-  relationships: Record<string, number>;
-  label: string;
-  isCrossTier: boolean;
 }
 
 const darkTier = (accent: string) => ({
@@ -162,6 +152,7 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
       };
 
   const [edgeMode, setEdgeMode] = useState<EdgeDisplayMode>('flow');
+  const [relationshipFilter, setRelationshipFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
@@ -314,13 +305,12 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
   }, [moduleNames]);
 
   // 4. Aggregate cross-subsystem edges & compute degrees
-  const { allAggregatedEdges, flowEdges, cardDegreeMap, callerDependencyMap, cyclicCardIds } = useMemo(() => {
+  const { allAggregatedEdges, cardDegreeMap, callerDependencyMap, cyclicCardIds } = useMemo(() => {
     const edgeMap = new Map<string, { fromId: string; toId: string; count: number; rels: Record<string, number> }>();
     const inDeg: Record<string, number> = {};
     const outDeg: Record<string, number> = {};
     const callers: Record<string, { id: string; count: number; rel: string }[]> = {};
     const dependencies: Record<string, { id: string; count: number; rel: string }[]> = {};
-    const cyclic = new Set<string>();
 
     edges.forEach((e) => {
       const fromCardId = resolveNodeToCardId(e.source_id);
@@ -342,22 +332,6 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
 
         outDeg[fromCardId] = (outDeg[fromCardId] || 0) + 1;
         inDeg[toCardId] = (inDeg[toCardId] || 0) + 1;
-      }
-    });
-
-    // Detect mutual cycles between subsystems (e.g. A->B and B->A)
-    edgeMap.forEach((val, key) => {
-      const reverseKey = `${val.toId}->${val.fromId}`;
-      if (edgeMap.has(reverseKey)) {
-        cyclic.add(val.fromId);
-        cyclic.add(val.toId);
-      }
-    });
-
-    // Also mark core modules that have internal recursive references
-    moduleNames.forEach((m) => {
-      if (m.toLowerCase().includes('core')) {
-        cyclic.add(`module:${m}`);
       }
     });
 
@@ -405,36 +379,21 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
       dependencies[val.fromId].push({ id: val.toId, count: val.count, rel: primaryRel });
     });
 
-    allList.sort((a, b) => b.count - a.count);
-
-    // Primary Flow Edges: Prominent cross-tier edges + ensure no connected subsystem is omitted!
-    const coveredCards = new Set<string>();
-    const flowList: AggregatedEdge[] = [];
-
-    allList.forEach((e) => {
-      if (e.isCrossTier || e.primaryRel === 'TESTS' || e.primaryRel === 'EXPOSES_ROUTE' || e.count >= 1) {
-        flowList.push(e);
-        coveredCards.add(e.fromId);
-        coveredCards.add(e.toId);
-      }
-    });
-
-    allList.forEach((e) => {
-      if (!coveredCards.has(e.fromId) || !coveredCards.has(e.toId)) {
-        flowList.push(e);
-        coveredCards.add(e.fromId);
-        coveredCards.add(e.toId);
-      }
-    });
+    allList.sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
 
     return {
       allAggregatedEdges: allList,
-      flowEdges: flowList,
       cardDegreeMap: { inDeg, outDeg },
       callerDependencyMap: { callers, dependencies },
-      cyclicCardIds: cyclic,
+      cyclicCardIds: cyclicSubsystems(allList),
     };
-  }, [edges, resolveNodeToCardId, tierClassification, moduleNames]);
+  }, [edges, resolveNodeToCardId, tierClassification]);
+
+  const relationshipTypes = useMemo(() => [...new Set(allAggregatedEdges.flatMap((edge) =>
+    Object.keys(edge.relationships)))].sort(), [allAggregatedEdges]);
+  const filteredEdges = useMemo(() => filterByRelationship(allAggregatedEdges, relationshipFilter),
+    [allAggregatedEdges, relationshipFilter]);
+  const flowEdges = useMemo(() => primaryFlows(filteredEdges), [filteredEdges]);
 
   // 5. Build Ordered Visual Cards with Clean Multi-Column Geometry
   const visualCards = useMemo(() => {
@@ -538,15 +497,15 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
 
   // Edges to display based on active mode
   const activeEdges = useMemo(() => {
-    if (edgeMode === 'all') return allAggregatedEdges;
+    if (edgeMode === 'all') return filteredEdges;
     if (edgeMode === 'focused') {
       if (!activeFocusId) return flowEdges.slice(0, 20);
-      return allAggregatedEdges.filter(
+      return filteredEdges.filter(
         (e) => e.fromId === activeFocusId || e.toId === activeFocusId
       );
     }
     return flowEdges;
-  }, [edgeMode, allAggregatedEdges, flowEdges, activeFocusId]);
+  }, [edgeMode, filteredEdges, flowEdges, activeFocusId]);
 
   // Canvas Dimensions and Headers
   const { totalWidth, totalHeight, tierHeaders } = useMemo(() => {
@@ -1027,7 +986,7 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
                   const isConnectedToFocus =
                     activeFocusId &&
                     (card.id === activeFocusId ||
-                      allAggregatedEdges.some(
+                      filteredEdges.some(
                         (e) =>
                           (e.fromId === activeFocusId && e.toId === card.id) ||
                           (e.toId === activeFocusId && e.fromId === card.id)
@@ -1304,7 +1263,7 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
                   ? (isDarkTheme ? 'rm-graph-selected border font-bold shadow-sm' : 'bg-[#26201c] text-[#faf8f4] border border-[#26201c] font-bold shadow-sm')
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
-              title="Show Primary Architectural Flows"
+              title="Keep the strongest incoming and outgoing links so each connected subsystem remains visible"
             >
               Primary Flows ({flowEdges.length})
             </button>
@@ -1317,7 +1276,7 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
               }`}
               title="Show All Cross-Subsystem Connections"
             >
-              All Connections ({allAggregatedEdges.length})
+              All Connections ({filteredEdges.length})
             </button>
             <button
               onClick={() => setEdgeMode('focused')}
@@ -1331,6 +1290,16 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
               Focused
             </button>
           </div>
+
+          <select
+            aria-label="Filter graph by relationship"
+            value={relationshipFilter}
+            onChange={(event) => setRelationshipFilter(event.target.value)}
+            className="max-w-44 bg-[var(--solid)] border border-[var(--line)] rounded-lg px-2.5 py-1 text-xs text-[var(--ink)] font-mono"
+          >
+            <option value="all">All relationships</option>
+            {relationshipTypes.map((relationship) => <option key={relationship} value={relationship}>{relationship.replace(/_/g, ' ').toLowerCase()}</option>)}
+          </select>
 
           {/* Search box */}
           <div className="relative">
