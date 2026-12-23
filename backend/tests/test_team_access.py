@@ -94,6 +94,11 @@ async def test_team_shares_enforce_owner_editor_viewer_and_revocation(open_auth_
     assert (await client.get(f"{BASE}/teams/repositories/access")).json()[repo_id] == "editor"
     assert (await client.patch(f"{BASE}/repositories/{repo_id}", headers=HEADERS,
                                json={"name": "Stolen"})).status_code == 403
+    assert (await client.post(f"{BASE}/repositories/{repo_id}/index", headers=HEADERS,
+                              json={"access_token": "editor-owned-token"})).status_code == 403
+    as_user("owner")
+    assert (await client.get(f"{BASE}/repositories/{repo_id}")).json()["has_access_token"] is False
+    as_user("viewer")
     proposal = await client.post(f"{BASE}/reviews/proposals", headers=HEADERS, json={
         "repository_id": repo_id, "title": "Review this patch", "description": "Permission check",
         "diff_text": "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x=1\n+x=2\n",

@@ -279,6 +279,9 @@ async def index_repository(
         raise HTTPException(403, "The demo repository is read only.")
     if not repo:
         raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
+    if (body and body.access_token and get_settings().auth_required
+            and repo.owner_user_id != getattr(request.state, "auth_user_id", None)):
+        raise HTTPException(403, "Only the repository owner can change its access token.")
     values = {"status": RepositoryStatus.INDEXING.value, "updated_at": datetime.now(timezone.utc)}
     if body:
         if body.access_token: values["access_token"] = body.access_token
