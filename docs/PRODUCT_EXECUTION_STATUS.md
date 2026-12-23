@@ -29,6 +29,8 @@ Azure backend was redeployed from GitHub `main` and verified on `6d2356c`. The A
 
 The backend was then rebuilt from GitHub main `c7eadcd` with repository lifecycle audit records. Its first immediate health probe ran while the new container was starting and returned an empty reply. A subsequent public health request returned healthy production status with database, Neo4j, Docker Sandbox, and FAISS available. The signed-in owner could open the new RepoMind audit endpoint (an empty list because no post-deployment action had occurred); requesting the read-only demo repository's audit returned an owner-only denial. Local repository and access tests passed, 12/12.
 
+The frontend was rebuilt from `dfb3f74`. On the live People & Permissions page, selecting the owner-controlled RepoMind repository showed the new Repository activity section and the expected empty-state message. The frontend production build passed locally before deployment.
+
 ## Next product gates
 
 1. Guided repository onboarding: add GitHub App installation for private repositories without personal access tokens. Common Git clone failures now give specific recovery actions; other indexing failures still need deeper diagnosis.
