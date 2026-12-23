@@ -7,7 +7,7 @@ import './workspace-access.css';
 type Elevated = Exclude<WorkspaceRole, 'developer'>;
 type Team = { id: string; name: string; created_by: string; my_role: 'developer' | 'team_lead' | null };
 type Member = { id: string; email: string; name: string | null; role: 'developer' | 'team_lead' };
-type Repo = { id: string; name: string; status: string; file_count: number; symbol_count: number };
+type Repo = { id: string; name: string; status: string; file_count: number; symbol_count: number; has_access_token: boolean };
 type Share = { team_id: string; team_name: string; permission: 'viewer' | 'editor' };
 type AuditEvent = { id: string; action: string; actor_id: string; target_id: string; value: string | null; occurred_at: number };
 type RepositoryAuditEvent = { id: string; action: string; actor_id: string; detail: string | null; occurred_at: number };
@@ -29,6 +29,7 @@ export default function WorkspaceAccess() {
   const [roleEdits, setRoleEdits] = useState<Record<string, WorkspaceRole>>({});
   const [teamId, setTeamId] = useState('');
   const [repoId, setRepoId] = useState('');
+  const [confirmTokenRevoke, setConfirmTokenRevoke] = useState('');
   const [teamName, setTeamName] = useState('');
   const [email, setEmail] = useState('');
   const [memberRole, setMemberRole] = useState<Member['role']>('developer');
@@ -140,9 +141,11 @@ export default function WorkspaceAccess() {
             </>}</>}
         </section>
         <section className="rm-access-card"><h2>Repository permissions</h2><p>Owners choose which teams can view or edit a private repository. Viewer access cannot change files or run analysis.</p>
-          <label className="rm-access-label">Repository<select value={repoId} onChange={event => setRepoId(event.target.value)}><option value="">Choose a repository</option>{repos.map(repo => <option key={repo.id} value={repo.id}>{repo.name}</option>)}</select></label>
+          <label className="rm-access-label">Repository<select value={repoId} onChange={event => { setRepoId(event.target.value); setConfirmTokenRevoke(''); }}><option value="">Choose a repository</option>{repos.map(repo => <option key={repo.id} value={repo.id}>{repo.name}</option>)}</select></label>
           {selected && <><div className="rm-access-row"><span>{selected.name}<small>{selected.file_count} files · {selected.symbol_count} symbols · {selected.status}</small></span><strong>{access[selected.id]}</strong></div><Link className="rm-access-link" to="/repositories">Open repository →</Link></>}
-          {selected && access[selected.id] === 'owner' && <><h3>Team shares</h3>{shares.length === 0 && <p>Private to you. No teams have access.</p>}
+          {selected && access[selected.id] === 'owner' && <><h3>Repository credential</h3><p>{selected.has_access_token ? 'A private access token is stored for this repository. Revoke it here if it is no longer needed.' : 'No private access token is stored.'}</p>
+            {selected.has_access_token && (confirmTokenRevoke === selected.id ? <div className="rm-access-actions"><button disabled={busy} onClick={() => { void act(() => fetchJson(`/repositories/${selected.id}`, { method: 'PATCH', body: JSON.stringify({ access_token: '' }) }), 'Stored repository token revoked.').then(() => setConfirmTokenRevoke('')); }}>Confirm revoke</button><button disabled={busy} onClick={() => setConfirmTokenRevoke('')}>Cancel</button></div> : <button disabled={busy} onClick={() => setConfirmTokenRevoke(selected.id)}>Revoke stored token</button>)}
+            <h3>Team shares</h3>{shares.length === 0 && <p>Private to you. No teams have access.</p>}
             {shares.map(share => <div className="rm-access-row" key={share.team_id}><span>{share.team_name}</span><span>{share.permission} <button disabled={busy} onClick={() => void act(() => fetchJson(`/teams/repositories/${repoId}/shares/${share.team_id}`, { method: 'DELETE' }), 'Share removed.')}>Revoke</button></span></div>)}
             <form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson(`/teams/repositories/${repoId}/shares`, { method: 'PUT', body: JSON.stringify({ team_id: shareTeam, permission: sharePermission }) }), 'Repository access updated.'); }}><select aria-label="Team to share with" required value={shareTeam} onChange={event => setShareTeam(event.target.value)}><option value="">Choose a team</option>{teams.filter(team => team.my_role).map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select><select aria-label="Share permission" value={sharePermission} onChange={event => setSharePermission(event.target.value as Share['permission'])}><option value="viewer">Viewer</option><option value="editor">Editor</option></select><button disabled={busy}>Share</button></form>
             <h3>Repository activity</h3>
