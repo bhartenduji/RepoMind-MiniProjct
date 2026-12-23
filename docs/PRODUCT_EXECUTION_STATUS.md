@@ -26,6 +26,7 @@
 - Editors can start indexing a shared repository, but only its owner can replace the stored private-repository token during that request. The owner can also revoke the stored token from People & Permissions.
 - HTML reports escape the repository title, sanitize rendered Markdown, and run under an opaque-origin browser sandbox. A missing renderer shows plain Markdown instead of inserting untrusted HTML. Report endpoints return generic errors to clients while logging details server-side.
 - Architecture responses identify the indexed commit and index status. Users can export a deterministically ordered JSON snapshot with a checksum, and search results can jump directly to a subsystem with its connections focused.
+- A verified SQLite snapshot script and daily systemd timer are provided for the Azure VM. They retain 14 days of local database copies; Azure installation, off-site replication, and a full-volume restore drill are still pending.
 
 ## Deployment status (2026-12-23)
 
@@ -35,7 +36,7 @@ The backend was then rebuilt from GitHub main `c7eadcd` with repository lifecycl
 
 The frontend was rebuilt from `dfb3f74`. On the live People & Permissions page, selecting the owner-controlled RepoMind repository showed the new Repository activity section and the expected empty-state message. The frontend production build passed locally before deployment.
 
-GitHub main now includes encrypted repository token storage, the owner-facing revoke control, and the editor token-replacement restriction through `8ee3b42`. The subsequent Azure backend Run Command did not return final output in this session; a healthy public endpoint does not establish which commit is running. The frontend revoke control has not been confirmed on Azure. These changes require a revision check and a frontend rebuild on the VM.
+The Azure Run Command output supplied on 2026-12-23 confirmed release `d4c010d`, including a pre-release database snapshot, healthy production status, and database, Neo4j, Docker Sandbox, and FAISS all available. The release script reported zero encrypted and zero legacy repository tokens. This confirms the encrypted-token and HTML report code was deployed, but no live private-token migration or browser report security check has been completed. GitHub main has since advanced beyond that revision; later architecture export and backup timer changes still need deployment and live verification.
 
 ## Next product gates
 

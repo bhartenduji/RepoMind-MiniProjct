@@ -5,6 +5,31 @@ SQLite database and Docker-managed volumes used by the current prototype. Compos
 may prefix volume names with its project name, so resolve volumes from container
 mount destinations instead of hard-coding names. It does not expose credentials.
 
+## Automated SQLite snapshots
+
+`scripts/azure_sqlite_backup.sh` makes a live, integrity-checked SQLite snapshot
+in `/home/azureuser/repomind-backups/sqlite/<UTC timestamp>/`. It saves a SHA-256
+manifest and retains 14 days of these local snapshots. The release script runs it
+before rebuilding containers. To enable daily snapshots on the Azure VM, run once:
+
+```bash
+cd /home/azureuser/repomind
+sudo install -m 0644 scripts/systemd/repomind-sqlite-backup.service /etc/systemd/system/
+sudo install -m 0644 scripts/systemd/repomind-sqlite-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now repomind-sqlite-backup.timer
+sudo systemctl start repomind-sqlite-backup.service
+sudo systemctl status repomind-sqlite-backup.service --no-pager
+sudo systemctl list-timers repomind-sqlite-backup.timer --no-pager
+```
+
+The scheduled run is 02:00 UTC (07:30 India Standard Time). After every release,
+confirm the timer and most recent backup. The snapshot covers the SQLite database
+only. It is on the same VM and is **not** disaster recovery or an off-site copy.
+Repository checkouts, artifacts, Neo4j, and the encryption key still need the
+separate maintenance-window backup below. Copy encrypted backups to another
+access-controlled location and perform a restore drill before production use.
+
 ## Backup (maintenance window)
 
 Run as `azureuser` from `/home/azureuser/repomind`:

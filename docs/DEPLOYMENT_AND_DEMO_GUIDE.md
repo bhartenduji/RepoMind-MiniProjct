@@ -48,9 +48,9 @@ This guide details how to demonstrate RepoMind's current prototype and deploy it
 
 ### Redeploy the existing Azure VM
 
-The last fully verified Azure backend release is `6d2356c`. After signing into Azure,
+The latest Azure release confirmed by Run Command output is `d4c010d`. After signing into Azure,
 run the command below through **VM → Run command → RunShellScript**. It pulls only
-fast-forward changes, makes a consistent SQLite backup, rebuilds the backend and
+fast-forward changes, makes a verified SQLite backup outside the app's data volume, rebuilds the backend and
 frontend, and prints the revision, health, service status, and encrypted-token counts.
 It uses the existing `/etc/repomind/backend.env` and preserves the existing repository
 and certificate volumes. Do not paste credentials into the command.

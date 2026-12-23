@@ -4,22 +4,8 @@ set -euo pipefail
 cd /home/azureuser/repomind
 test -f /etc/repomind/backend.env
 
-# SQLite's online backup API copies a consistent snapshot while the service runs.
-# The backup stays in the existing private data volume and contains no env file.
-docker exec -i repomind-backend python - <<'PY'
-import datetime
-import pathlib
-import sqlite3
-
-source = pathlib.Path("/app/data/repomind.db")
-if not source.is_file():
-    raise SystemExit("Database file is missing; deployment stopped before changes.")
-stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-destination = source.with_name(f"backup-before-release-{stamp}.db")
-with sqlite3.connect(source) as current, sqlite3.connect(destination) as backup:
-    current.backup(backup)
-print(f"Database backup: {destination}")
-PY
+# A verified SQLite snapshot is copied outside the container volume before rebuild.
+bash scripts/azure_sqlite_backup.sh
 
 git -c safe.directory=/home/azureuser/repomind pull --ff-only origin main
 revision=$(git -c safe.directory=/home/azureuser/repomind rev-parse --short HEAD)

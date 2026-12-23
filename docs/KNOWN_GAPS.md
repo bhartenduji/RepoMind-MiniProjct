@@ -5,8 +5,8 @@
 ## Runtime and deployment
 
 - The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
-- The backend's default database is SQLite. A documented backup/restore runbook now exists, but the Azure backup schedule, retention policy, and disposable-environment restore drill still need to be executed before production use.
-- Azure backend was redeployed through `c7eadcd`; the public health endpoint reported database, Neo4j, Docker Sandbox, and FAISS as available. GitHub login, demo-repository browsing, its topology graph, and a one-page PDF export were checked in the live browser. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. The owner-only repository audit endpoint responded on Azure. Private-repository access still needs a live check.
+- The backend's default database is SQLite. A daily, 14-day local SQLite backup timer and integrity check are now in GitHub main, but the timer still needs installation and confirmation on Azure. An off-site copy, full volume backup, and disposable-environment restore drill remain necessary before production use.
+- Azure Run Command output confirmed `d4c010d` with database, Neo4j, Docker Sandbox, and FAISS available. Earlier GitHub login, demo-repository browsing, topology graph, and one-page PDF export checks passed. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. Private-repository access and later releases still need live checks.
 - The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
 ## Security and operations

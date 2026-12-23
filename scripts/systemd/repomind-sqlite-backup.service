@@ -1,0 +1,11 @@
+[Unit]
+Description=RepoMind verified SQLite backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=azureuser
+Group=azureuser
+UMask=0077
+ExecStart=/usr/bin/bash /home/azureuser/repomind/scripts/azure_sqlite_backup.sh
