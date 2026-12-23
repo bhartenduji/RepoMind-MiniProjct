@@ -1,6 +1,7 @@
 import pytest
 import tempfile
 import os
+from sqlalchemy import text
 
 from app.db.engine import get_session_factory
 from app.db.models import JobModel
@@ -123,6 +124,13 @@ async def test_create_and_patch_repository_with_token(client):
         assert data["has_access_token"] is True
         repo_id = data["id"]
 
+        async with get_session_factory()() as session:
+            stored = (await session.execute(text(
+                "SELECT access_token FROM repositories WHERE id = :id"
+            ), {"id": repo_id})).scalar_one()
+        assert stored.startswith("rmenc:v1:")
+        assert "ghp_secrettoken123" not in stored
+
         patch_resp = await client.patch(f"/api/v1/repositories/{repo_id}", json={
             "description": "Updated repository description",
             "branch": "develop",
@@ -131,6 +139,12 @@ async def test_create_and_patch_repository_with_token(client):
         patch_data = patch_resp.json()
         assert patch_data["description"] == "Updated repository description"
         assert patch_data["branch"] == "develop"
+
+        revoked = await client.patch(f"/api/v1/repositories/{repo_id}", json={
+            "access_token": "",
+        })
+        assert revoked.status_code == 200
+        assert revoked.json()["has_access_token"] is False
 
 
 @pytest.mark.asyncio

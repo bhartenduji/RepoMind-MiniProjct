@@ -5,6 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .engine import Base
 from app.schemas.repository import RepositorySource, RepositoryStatus
 from app.schemas.common import StatusEnum
+from app.core.repository_tokens import EncryptedRepositoryToken
 
 
 def utcnow():
@@ -31,7 +32,7 @@ class RepositoryModel(Base):
     symbol_count: Mapped[int] = mapped_column(Integer, default=0)
     language_distribution: Mapped[dict | None] = mapped_column(JSON, default=dict)
     index_errors: Mapped[list | None] = mapped_column(JSON, default=list)
-    access_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    access_token: Mapped[str | None] = mapped_column(EncryptedRepositoryToken(), nullable=True)
     owner_user_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("auth_users.id"), nullable=True, index=True
     )

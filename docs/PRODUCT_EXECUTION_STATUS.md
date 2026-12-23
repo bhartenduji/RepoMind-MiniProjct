@@ -22,6 +22,7 @@
 - `docs/OPERATIONS_RECOVERY_RUNBOOK.md` documents a maintenance-window backup, disposable restore drill, checksum verification, and recovery/rollback sequence without copying secrets into backups.
 - Code review findings now include the source file and line, review rule version, indexed commit when available, and checkout base commit. A proposed diff may target a future revision, so its checkout commit is identified as the base rather than the resulting revision.
 - Repository creation, settings changes, index requests, and removal now create actor-stamped audit records. Owners can inspect the latest 100 events through the repository audit API and recent activity in People & Permissions; records contain changed field names and job IDs but never access tokens or request bodies.
+- Stored repository access tokens now use authenticated encryption. Existing plaintext values migrate transactionally during backend startup; a previous key can be supplied temporarily for rotation. Owners can revoke a stored token through the repository update API.
 
 ## Deployment status (2026-12-23)
 

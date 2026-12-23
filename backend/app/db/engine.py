@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from sqlalchemy.orm import DeclarativeBase
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.core.repository_tokens import decrypt_token, encrypt_token, needs_reencryption
 
 logger = get_logger("db")
 
@@ -81,6 +82,9 @@ async def init_db():
         )
         if "access_token" not in columns:
             await conn.execute(text("ALTER TABLE repositories ADD COLUMN access_token TEXT"))
+        # Migrate legacy plaintext in the same transaction as schema setup.
+        # Raw SQL intentionally bypasses the ORM encryption type on both sides.
+        await migrate_repository_tokens(conn)
         if "owner_user_id" not in columns:
             await conn.execute(text(
                 "ALTER TABLE repositories ADD COLUMN owner_user_id VARCHAR(36) REFERENCES auth_users(id)"
@@ -89,6 +93,17 @@ async def init_db():
             "CREATE INDEX IF NOT EXISTS ix_repositories_owner_user_id ON repositories(owner_user_id)"
         ))
     logger.info("Database tables created and synchronized")
+
+
+async def migrate_repository_tokens(conn):
+    legacy_tokens = (await conn.execute(text(
+        "SELECT id, access_token FROM repositories WHERE access_token IS NOT NULL AND access_token != ''"
+    ))).all()
+    for repository_id, token in legacy_tokens:
+        if needs_reencryption(token):
+            await conn.execute(text(
+                "UPDATE repositories SET access_token = :token WHERE id = :repository_id"
+            ), {"token": encrypt_token(decrypt_token(token)), "repository_id": repository_id})
 
 
 async def close_db():

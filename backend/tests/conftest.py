@@ -17,6 +17,7 @@ def event_loop():
 
 @pytest.fixture
 async def app(monkeypatch, request, tmp_path):
+    monkeypatch.setenv("REPOSITORY_TOKEN_SECRET", "test-repository-token-key-at-least-32-characters")
     # Ensure non-auth test suites don't inherit AUTH_REQUIRED=true from local backend/.env
     if "AUTH_REQUIRED" not in os.environ:
         monkeypatch.setenv("AUTH_REQUIRED", "false")

@@ -23,6 +23,7 @@ Team Leads add an existing account by its registered email. There is no email in
 ## Deployment checks
 
 1. Keep `AUTH_REQUIRED=true`, a stable `AUTH_SECRET`, and an HTTPS `AUTH_ORIGIN` on the hosted service.
+   Repository credentials use `REPOSITORY_TOKEN_SECRET` when present and otherwise derive a separate encryption key from `AUTH_SECRET`. Never remove or rotate the active secret without preparing the old one. To rotate, set the new `REPOSITORY_TOKEN_SECRET` and temporarily set `REPOSITORY_TOKEN_PREVIOUS_SECRET` to the old dedicated secret (or old `AUTH_SECRET`), restart once to re-encrypt existing tokens, verify private-repository access, then remove the previous secret and restart. Back up the SQLite database before this operation; do not print either secret in logs or Run Command output. `PATCH /api/v1/repositories/{id}` with `{"access_token":""}` revokes a stored token.
 2. Apply the release and restart the backend so new team and share tables are created and existing accounts gain the default Developer role.
 3. Sign in as the intended owner, copy the account ID from **People & Permissions**, set `AUTH_BOOTSTRAP_ADMIN_ID` in the private backend environment, and restart the backend.
 4. Check that a Developer cannot create a team, an unshared repository returns 404 to another person, a Viewer cannot index or change it, and a revoked share disappears from the repository list.
