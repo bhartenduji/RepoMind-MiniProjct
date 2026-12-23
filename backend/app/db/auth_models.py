@@ -100,3 +100,14 @@ class TeamAuditEvent(Base):
     target_id: Mapped[str] = mapped_column(String(36))
     value: Mapped[str | None] = mapped_column(String(40), nullable=True)
     occurred_at: Mapped[int] = mapped_column(Integer, index=True)
+
+
+class RepositoryAuditEvent(Base):
+    __tablename__ = "auth_repository_audit_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    repository_id: Mapped[str] = mapped_column(String(36), index=True)
+    actor_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_users.id"), index=True)
+    action: Mapped[str] = mapped_column(String(40))
+    detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    occurred_at: Mapped[int] = mapped_column(Integer, index=True)
