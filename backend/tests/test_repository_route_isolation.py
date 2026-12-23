@@ -1,5 +1,6 @@
 """Every private repository view must apply the same access boundary."""
 
+import json
 import pytest
 
 from app.api.v1.auth import SESSION_COOKIE
@@ -51,6 +52,31 @@ async def test_private_repository_views_reject_other_accounts(client, monkeypatc
     for path in paths:
         response = await client.get(path)
         assert response.status_code == 404, (path, response.status_code, response.text[:200])
+
+    actions = [
+        ("/api/v1/analysis/ask", {"repository_id": repository_id, "question": "Explain auth"}),
+        ("/api/v1/intelligence/impact", {"repository_id": repository_id, "diff_text": "diff"}),
+        ("/api/v1/intelligence/architecture", {"repository_id": repository_id}),
+        ("/api/v1/intelligence/risk", {"repository_id": repository_id}),
+        ("/api/v1/workflows", {"repository_id": repository_id, "request": "Review auth"}),
+        ("/api/v1/verification/run", {"repository_id": repository_id, "command": "pytest -q"}),
+        ("/api/v1/reviews", {"repository_id": repository_id, "file_path": "auth.py"}),
+        ("/api/v1/tests/generate", {"repository_id": repository_id, "target_file": "auth.py"}),
+        ("/api/v1/reviews/proposals", {"repository_id": repository_id, "title": "Change",
+                                        "description": "Test", "diff_text": "diff"}),
+    ]
+    for path, payload in actions:
+        response = await client.post(path, headers=ORIGIN, json=payload)
+        assert response.status_code == 404, (path, response.status_code, response.text[:200])
+
+    # FastAPI accepts +json media types. The access guard must parse the same
+    # body the endpoint accepts before running verification.
+    alternate_json_type = await client.post(
+        "/api/v1/verification/run",
+        headers={**ORIGIN, "Content-Type": "application/vnd.repomind+json"},
+        content=json.dumps({"repository_id": repository_id, "command": "pytest -q"}),
+    )
+    assert alternate_json_type.status_code == 404, alternate_json_type.text[:200]
 
     client.cookies.clear()
     client.cookies.set(SESSION_COOKIE, owner_cookie)

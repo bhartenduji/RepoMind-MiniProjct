@@ -319,8 +319,12 @@ async def _enforce_repository_scope(
                 raise HTTPException(404, "Repository or resource not found.")
             repository_ids.add(repository_id)
 
-    repository_ids.update(request.query_params.getlist("repository_id"))
-    if request.method not in {"GET", "HEAD", "OPTIONS"} and "application/json" in request.headers.get("content-type", ""):
+    for key in direct_keys:
+        repository_ids.update(request.query_params.getlist(key))
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and (
+        media_type == "application/json" or media_type.endswith("+json")
+    ):
         try:
             repository_ids.update(_repository_ids_in_payload(await request.json()))
         except (ValueError, UnicodeDecodeError):
