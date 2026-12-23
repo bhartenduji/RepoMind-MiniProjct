@@ -25,6 +25,7 @@
 - Stored repository access tokens now use authenticated encryption. Existing plaintext values migrate transactionally during backend startup; a previous key can be supplied temporarily for rotation. Owners can revoke a stored token through the repository update API.
 - Editors can start indexing a shared repository, but only its owner can replace the stored private-repository token during that request. The owner can also revoke the stored token from People & Permissions.
 - HTML reports escape the repository title, sanitize rendered Markdown, and run under an opaque-origin browser sandbox. A missing renderer shows plain Markdown instead of inserting untrusted HTML. Report endpoints return generic errors to clients while logging details server-side.
+- Architecture responses identify the indexed commit and index status. Users can export a deterministically ordered JSON snapshot with a checksum, and search results can jump directly to a subsystem with its connections focused.
 
 ## Deployment status (2026-12-23)
 

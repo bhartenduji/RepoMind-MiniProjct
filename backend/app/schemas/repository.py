@@ -151,6 +151,8 @@ class ArchitectureStatistics(BaseModel):
 
 class RepositoryArchitectureResponse(BaseModel):
     repository_id: str
+    indexed_commit: Optional[str] = None
+    index_status: str = "registered"
     nodes: list[ArchitectureNode] = []
     edges: list[ArchitectureEdge] = []
     statistics: ArchitectureStatistics = ArchitectureStatistics()

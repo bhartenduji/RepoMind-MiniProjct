@@ -104,6 +104,15 @@ export const api = {
     architecture: async (id: string): Promise<RepositoryArchitectureResponse> => {
       return fetchJson<RepositoryArchitectureResponse>(`/repositories/${id}/architecture`);
     },
+    downloadArchitecture: async (id: string): Promise<void> => {
+      const res = await request(`/repositories/${encodeURIComponent(id)}/architecture/export`);
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `repomind-architecture-${id}.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     gitInsights: async (id: string): Promise<RepositoryGitInsights> => {
       return fetchJson<RepositoryGitInsights>(`/repositories/${encodeURIComponent(id)}/git-insights`);
     },

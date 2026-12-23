@@ -518,6 +518,23 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
     });
     return matches;
   }, [visualCards, searchQuery]);
+  const matchedCards = useMemo(() => visualCards
+    .filter((card) => searchMatchedIds.has(card.id))
+    .sort((left, right) => left.name.localeCompare(right.name)),
+  [visualCards, searchMatchedIds]);
+
+  const jumpToCard = (id: string) => {
+    const card = cardMap.get(id);
+    const container = scrollContainerRef.current;
+    if (!card || !container) return;
+    setSelectedNodeId(id);
+    setEdgeMode('focused');
+    container.scrollTo({
+      left: Math.max(0, (card.x + card.width / 2) * zoom - container.clientWidth / 2),
+      top: Math.max(0, (card.y + card.height / 2) * zoom - container.clientHeight / 2),
+      behavior: 'smooth',
+    });
+  };
 
   // Edges to display based on active mode
   const activeEdges = useMemo(() => {
@@ -1326,6 +1343,15 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
               className="w-36 bg-[var(--solid)] border border-[var(--line)] rounded-lg pl-8 pr-2.5 py-1 text-xs text-[var(--ink)] focus:outline-none focus:border-amber-500 font-mono"
             />
           </div>
+          {searchQuery.trim() && <select
+            aria-label="Jump to matching subsystem"
+            value=""
+            onChange={(event) => jumpToCard(event.target.value)}
+            className="max-w-48 bg-[var(--solid)] border border-[var(--line)] rounded-lg px-2.5 py-1 text-xs text-[var(--ink)] font-mono"
+          >
+            <option value="">{matchedCards.length} matches · jump to…</option>
+            {matchedCards.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}
+          </select>}
 
           <div className="h-4 w-px bg-[var(--solid)]" />
 

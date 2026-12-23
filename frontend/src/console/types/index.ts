@@ -149,6 +149,8 @@ export interface ArchitectureStatistics {
 
 export interface RepositoryArchitectureResponse {
   repository_id: string;
+  indexed_commit?: string | null;
+  index_status?: string;
   nodes: ArchitectureNode[];
   edges: ArchitectureEdge[];
   statistics: ArchitectureStatistics;

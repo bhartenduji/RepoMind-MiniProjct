@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Body, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update
@@ -500,10 +502,36 @@ async def get_repository_architecture(
 
     return RepositoryArchitectureResponse(
         repository_id=repository_id,
+        indexed_commit=repo.last_indexed_commit,
+        index_status=repo.status,
         nodes=nodes,
         edges=edges,
         statistics=stats,
     )
+
+
+@router.get("/{repository_id}/architecture/export")
+async def export_repository_architecture(
+    repository_id: str,
+    session: AsyncSession = Depends(get_session),
+):
+    """Download a deterministic graph snapshot with its indexed commit."""
+    graph = await get_repository_architecture(repository_id, session)
+    payload = graph.model_dump(mode="json")
+    payload["format"] = "repomind-architecture-v1"
+    payload["nodes"].sort(key=lambda node: node["id"])
+    payload["edges"].sort(key=lambda edge: (
+        edge["source_id"], edge["target_id"], edge["relationship"],
+        json.dumps(edge["properties"], sort_keys=True, ensure_ascii=False),
+    ))
+    content = json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                         separators=(",", ":")).encode("utf-8")
+    checksum = hashlib.sha256(content).hexdigest()
+    return Response(content=content, media_type="application/json", headers={
+        "Content-Disposition": f'attachment; filename="repomind-architecture-{repository_id}.json"',
+        "Cache-Control": "private, no-store",
+        "ETag": f'"{checksum}"',
+    })
 
 
 @router.get("/{repository_id}/er-diagram")

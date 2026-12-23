@@ -40,7 +40,8 @@ async def test_private_repository_views_reject_other_accounts(client, monkeypatc
     base = f"/api/v1/repositories/{repository_id}"
     paths = [
         base, f"{base}/status", f"{base}/summary", f"{base}/files",
-        f"{base}/architecture", f"{base}/er-diagram", f"{base}/routes",
+        f"{base}/architecture", f"{base}/architecture/export",
+        f"{base}/er-diagram", f"{base}/routes",
         f"{base}/workspace", f"{base}/report", f"{base}/report/markdown",
         f"{base}/report/pdf", f"{base}/report/html", f"{base}/history",
         f"{base}/git-insights", f"{base}/audit",

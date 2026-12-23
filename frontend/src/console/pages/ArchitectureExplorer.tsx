@@ -22,7 +22,8 @@ import {
   ExternalLink,
   Key,
   Share2,
-  Network
+  Network,
+  Download
 } from 'lucide-react';
 import { api } from '../services/api';
 import {
@@ -83,6 +84,8 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
   const [routesData, setRoutesData] = useState<ApiRouteCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exportingGraph, setExportingGraph] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Active Architecture Level Tab (Defaults to Full Repository Topology Graph)
   const [activeTab, setActiveTab] = useState<ArchitectureTab>('full_graph');
@@ -311,6 +314,24 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
         </div>
 
         <div className="flex items-center space-x-3">
+          {activeTab === 'full_graph' && archData && <button
+            onClick={async () => {
+              setExportingGraph(true);
+              setExportError(null);
+              try {
+                await api.repositories.downloadArchitecture(selectedRepoId);
+              } catch (cause) {
+                setExportError(cause instanceof Error ? cause.message : 'Could not export architecture.');
+              } finally {
+                setExportingGraph(false);
+              }
+            }}
+            disabled={exportingGraph}
+            className="btn-secondary !py-1.5 !px-3.5 text-xs font-mono"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{exportingGraph ? 'Preparing export…' : 'Export graph JSON'}</span>
+          </button>}
           {intelData && (
             <div className="flex items-center space-x-2 px-3 py-1 rm-panel rounded-full border border-[var(--line)] text-xs font-mono shadow-sm">
               <span className="rm-muted" title="Structural heuristic: 100 minus 12 per detected cycle, 8 per layer violation, and 3 per hotspot. Not a security rating.">Structural score:</span>
@@ -327,6 +348,7 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
           </button>
         </div>
       </div>
+      {exportError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{exportError}</p>}
 
       {/* Level Navigation Tabs */}
       <div className="glass-surface rounded-2xl p-2 flex flex-wrap items-center gap-1.5 text-xs font-mono">
