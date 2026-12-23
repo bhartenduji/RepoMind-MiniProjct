@@ -48,24 +48,18 @@ This guide details how to demonstrate RepoMind's current prototype and deploy it
 
 ### Redeploy the existing Azure VM
 
-The last verified Azure backend release is `6d2356c`. After signing into Azure, run the
-script below through **VM → Run command → RunShellScript**. It pulls only fast-
-forward changes and prints the exact deployed revision at the end.
-
-Run this script through the VM's Azure **Run command → RunShellScript**. It uses the existing `/etc/repomind/backend.env` and preserves the existing database, repository, and certificate volumes. Do not paste credentials into the script.
+The last fully verified Azure backend release is `6d2356c`. After signing into Azure,
+run the command below through **VM → Run command → RunShellScript**. It pulls only
+fast-forward changes, makes a consistent SQLite backup, rebuilds the backend and
+frontend, and prints the revision, health, service status, and encrypted-token counts.
+It uses the existing `/etc/repomind/backend.env` and preserves the existing repository
+and certificate volumes. Do not paste credentials into the command.
 
 ```bash
 set -eu
 cd /home/azureuser/repomind
 git -c safe.directory=/home/azureuser/repomind pull --ff-only origin main
-docker compose --env-file /etc/repomind/backend.env \
-  -f docker-compose.yml -f compose.azure.yml --profile neo4j \
-  up -d --no-deps --build backend frontend
-for i in $(seq 1 20); do
-  if curl --silent --fail http://127.0.0.1:8000/api/v1/health; then break; fi
-  sleep 3
-done
-git -c safe.directory=/home/azureuser/repomind rev-parse --short HEAD
+bash scripts/azure_release.sh
 ```
 
 The Azure build packages the publisher's full-precision ONNX encoder and tokenizer for the default MiniLM model. Docker verifies both downloads against pinned checksums. The first search opens the packaged model locally. The standard Sentence Transformers loader can still use the persistent `embedding-cache` volume for other models or if the packaged model fails to load.
