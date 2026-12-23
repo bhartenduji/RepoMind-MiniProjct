@@ -23,9 +23,11 @@
 - Code review findings now include the source file and line, review rule version, indexed commit when available, and checkout base commit. A proposed diff may target a future revision, so its checkout commit is identified as the base rather than the resulting revision.
 - Repository creation, settings changes, index requests, and removal now create actor-stamped audit records. Owners can inspect the latest 100 events through the repository audit API; records contain changed field names and job IDs but never access tokens or request bodies.
 
-## Deployment status (2026-12-22)
+## Deployment status (2026-12-23)
 
 Azure backend was redeployed from GitHub `main` and verified on `6d2356c`. The Azure Run Command output recorded the exact checkout revision and a production health response reporting database, Neo4j, Docker Sandbox, and FAISS as available. The public health endpoint independently returned the same healthy service set. A live GitHub sign-in reached the workspace; Repository Explorer listed 12 indexed repositories, including Atlas Notes (Demo). The demo showed 6 files and 23 AST symbols. Its architecture topology rendered 3 subsystems, 4 connections, and 35 components. Its report page loaded, and PDF export produced a valid one-page, 2,498-byte report. A fresh RepoMind index completed after building graph and embeddings for 1,543 code chunks; the explorer showed 345 files, 3,106 AST symbols, 26 test files, and zero parse errors. The refreshed architecture rendered 70 subsystems, 79 connections, and 3,673 components. A second live GitHub sign-in opened the workspace and confirmed rendered Level 1 system and Level 2 package Mermaid diagrams, the Level 3 quality panel, Level 4 symbol hierarchy, a focused ER diagram, and the API sequence diagram. Private-repository access remains to be checked separately.
+
+The backend was then rebuilt from GitHub main `c7eadcd` with repository lifecycle audit records. Its first immediate health probe ran while the new container was starting and returned an empty reply. A subsequent public health request returned healthy production status with database, Neo4j, Docker Sandbox, and FAISS available. The signed-in owner could open the new RepoMind audit endpoint (an empty list because no post-deployment action had occurred); requesting the read-only demo repository's audit returned an owner-only denial. Local repository and access tests passed, 12/12.
 
 ## Next product gates
 
