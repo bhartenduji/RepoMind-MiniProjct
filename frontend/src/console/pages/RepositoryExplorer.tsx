@@ -62,7 +62,9 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
   const [error, setError] = useState<string>(location.state?.indexingError || '');
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState<'files' | 'languages' | 'errors'>('files');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(() =>
+    typeof location.state?.architectureFilePath === 'string' ? location.state.architectureFilePath : ''
+  );
   const [fileLangFilter, setFileLangFilter] = useState<string>('ALL');
   const [fileTypeFilter, setFileTypeFilter] = useState<string>('ALL');
   const [fileStatusFilter, setFileStatusFilter] = useState<string>('ALL');

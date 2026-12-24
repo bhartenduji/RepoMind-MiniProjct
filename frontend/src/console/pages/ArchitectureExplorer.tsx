@@ -41,6 +41,7 @@ import { AnalysisProvenanceCard } from '../components/AnalysisProvenanceCard';
 
 interface ArchExplorerProps {
   selectedRepoId: string;
+  onOpenFile?: (filePath: string) => void;
 }
 
 type ArchitectureTab = 'full_graph' | 'level_overview' | 'level_modules' | 'level_dependencies' | 'level_symbols' | 'level_er' | 'level_api';
@@ -77,7 +78,7 @@ function focusedErDiagram(chart: string, table: string): string {
   return output.join('\n');
 }
 
-export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepoId }) => {
+export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepoId, onOpenFile }) => {
   const [archData, setArchData] = useState<RepositoryArchitectureResponse | null>(null);
   const [intelData, setIntelData] = useState<ArchitectureAnalysisResponse | null>(null);
   const [erData, setErData] = useState<DatabaseSchemaResult | null>(null);
@@ -554,6 +555,7 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
                 edges={archData?.edges || []}
                 statistics={archData?.statistics}
                 repositoryName={archData?.repository_id}
+                onOpenFile={onOpenFile}
               />
             </div>
           )}

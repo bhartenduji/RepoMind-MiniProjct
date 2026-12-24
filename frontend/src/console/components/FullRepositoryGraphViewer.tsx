@@ -39,6 +39,7 @@ export interface FullRepositoryGraphViewerProps {
   statistics?: ArchitectureStatistics;
   repositoryName?: string;
   className?: string;
+  onOpenFile?: (filePath: string) => void;
 }
 
 type EdgeDisplayMode = 'flow' | 'all' | 'focused';
@@ -124,6 +125,7 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
   statistics,
   repositoryName = 'Repository',
   className = '',
+  onOpenFile,
 }) => {
   const [isDarkTheme] = useWorkspaceTheme();
   const tierColors = isDarkTheme ? DARK_TIER_COLORS : LIGHT_TIER_COLORS;
@@ -1213,15 +1215,17 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
                 </span>
                 <div className="max-h-32 overflow-y-auto space-y-1 font-mono">
                   {selectedCard.files.map((f, idx) => (
-                    <div
+                    <button
+                      type="button"
                       key={idx}
+                      onClick={() => onOpenFile?.(f)}
                       title={f}
                       aria-label={`Repository file: ${f}`}
-                      className="p-1.5 rounded bg-[var(--wash)] border border-[var(--line)] text-[11px] text-[var(--ink)] flex items-center space-x-1.5"
+                      className="w-full text-left p-1.5 rounded bg-[var(--wash)] hover:bg-[var(--solid)] border border-[var(--line)] text-[11px] text-[var(--ink)] flex items-center space-x-1.5"
                     >
                       <FileCode className="w-3.5 h-3.5 shrink-0" style={{ color: palette.gateway }} />
                       <span className="truncate">{f}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>

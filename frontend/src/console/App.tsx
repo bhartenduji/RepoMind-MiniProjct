@@ -346,7 +346,11 @@ const AppContent: React.FC = () => {
           />
           <Route
             path="/architecture"
-            element={<ArchitectureExplorer key={selectedRepoId} selectedRepoId={selectedRepoId} />}
+            element={<ArchitectureExplorer
+              key={selectedRepoId}
+              selectedRepoId={selectedRepoId}
+              onOpenFile={(filePath) => navigate('/repositories', { state: { architectureFilePath: filePath } })}
+            />}
           />
           <Route
             path="/workspace"
