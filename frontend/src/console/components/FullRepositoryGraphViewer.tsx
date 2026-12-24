@@ -193,8 +193,9 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
         }
 
         const list = fileMap.get(matchedMod) || [];
-        const fileName = rawPath.split('/').pop() || rawPath;
-        if (!list.includes(fileName)) list.push(fileName);
+        // Keep repository-relative paths as evidence. Basenames alone are
+        // ambiguous in real repositories (for example, many folders contain index.ts).
+        if (!list.includes(rawPath)) list.push(rawPath);
         fileMap.set(matchedMod, list);
         explicitModules.add(matchedMod);
       }
@@ -207,7 +208,7 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
     const sorted = Array.from(explicitModules).sort((a, b) => b.length - a.length);
     return {
       moduleNames: Array.from(explicitModules),
-      filesByModule: fileMap,
+      filesByModule: new Map(Array.from(fileMap, ([name, paths]) => [name, paths.sort((a, b) => a.localeCompare(b))])),
       sortedModuleNames: sorted,
     };
   }, [nodes]);
@@ -1214,6 +1215,8 @@ export const FullRepositoryGraphViewer: React.FC<FullRepositoryGraphViewerProps>
                   {selectedCard.files.map((f, idx) => (
                     <div
                       key={idx}
+                      title={f}
+                      aria-label={`Repository file: ${f}`}
                       className="p-1.5 rounded bg-[var(--wash)] border border-[var(--line)] text-[11px] text-[var(--ink)] flex items-center space-x-1.5"
                     >
                       <FileCode className="w-3.5 h-3.5 shrink-0" style={{ color: palette.gateway }} />
