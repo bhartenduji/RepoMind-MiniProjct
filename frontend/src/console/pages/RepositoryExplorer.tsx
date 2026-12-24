@@ -487,9 +487,9 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                             <button
                               onClick={() => handleCatalogDelete(repo.id)}
                               className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-mono text-xs font-bold transition shadow-sm"
-                              title="Confirm Delete"
+                              title="Erase the hosted checkout, index, saved analyses, and results. A local source folder is left untouched."
                             >
-                              Delete
+                              Erase data
                             </button>
                             <button
                               onClick={() => setCatalogDeleteId(null)}
@@ -599,6 +599,9 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                   <button className="btn-secondary" onClick={() => setShowRetryModal(true)}>Retry with token</button>}
                 {!currentRepo.is_demo && repoAccess[currentRepo.id] === 'owner' && (deleteConfirm ? (
                   <div className="flex items-center space-x-1">
+                    <span className="max-w-52 text-[10px] leading-tight rm-muted" title="Database snapshots may retain records until the 14-day backup retention period expires.">
+                      Erases hosted copy, index, and saved results. Local folders stay.
+                    </span>
                     <button
                       onClick={handleDelete}
                       className="px-2.5 py-1 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded font-mono"
@@ -616,7 +619,7 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
                   <button
                     onClick={() => setDeleteConfirm(true)}
                     className="p-2 rm-muted hover:text-rose-400 transition rounded-lg hover:bg-slate-800"
-                    title="Soft delete repository"
+                    title="Remove repository and erase stored data"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

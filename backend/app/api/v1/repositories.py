@@ -3,14 +3,15 @@ import hashlib
 import json
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Body, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, update, delete
 from datetime import datetime, timezone
 from pathlib import Path
 import re
+import shutil
 import uuid
 
 from app.db.engine import get_session
-from app.db.auth_models import RepositoryAuditEvent
+from app.db.auth_models import RepositoryAuditEvent, RepositoryShare
 from app.core.repository_audit import record_repository_event
 from app.db.models import RepositoryModel, JobModel, FileModel, SymbolModel, AnalysisModel, WorkflowModel, WorkspaceResult
 from app.schemas.repository import (
@@ -632,18 +633,69 @@ async def delete_repository(
     request: Request,
     session: AsyncSession = Depends(get_session)
 ):
-    repo = await session.get(RepositoryModel, repository_id)
     from app.demo import DEMO_REPOSITORY_ID
     if repository_id == DEMO_REPOSITORY_ID:
         raise HTTPException(403, "The demo repository is read only.")
-    if not repo:
-        raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
-    
-    repo.status = RepositoryStatus.REMOVED.value
-    repo.updated_at = datetime.now(timezone.utc)
-    record_repository_event(session, request, repository_id, "repository_removed")
-    await session.commit()
-    logger.info(f"Repository soft-deleted: {repository_id}")
+
+    # Serialize deletion with index jobs so a queued or running job cannot
+    # recreate repository data after it has been removed.
+    async with request.app.state.repository_index_lock:
+        repo = await session.get(RepositoryModel, repository_id)
+        if not repo or repo.status == RepositoryStatus.REMOVED.value:
+            raise to_http_exception(NotFoundError(f"Repository not found: {repository_id}"), 404)
+
+        try:
+            knowledge = get_knowledge_service()
+            graph_store = await knowledge.get_graph_store()
+            vector_store = await knowledge.get_vector_store()
+
+            # Remove graph and vector data before acknowledging deletion. These
+            # operations are idempotent, so a failed request can safely be retried.
+            await graph_store.delete_nodes_by_property("Repository", "id", repository_id)
+            await graph_store.delete_nodes_by_property("", "repository_id", repository_id)
+            await vector_store.delete_by_repository(repository_id)
+            await vector_store.save()
+            if hasattr(graph_store, "save_snapshot"):
+                await graph_store.save_snapshot()
+
+            # Hosted Git checkouts live only in repos_dir/<repository_id>.
+            # Never remove a developer-owned local source directory.
+            if repo.source in {RepositorySource.GIT_URL.value, RepositorySource.GITHUB.value} and repo.path:
+                repos_root = get_settings().repos_dir.resolve()
+                checkout = Path(repo.path)
+                expected_checkout = repos_root / repository_id
+                if checkout.absolute() == expected_checkout:
+                    if checkout.is_symlink():
+                        checkout.unlink()
+                    elif checkout.is_dir():
+                        shutil.rmtree(checkout)
+
+            # Keep only a minimal repository tombstone and the actor-stamped
+            # removal audit event. Remove user-visible outputs and credentials.
+            for model in (SymbolModel, FileModel, AnalysisModel, WorkflowModel, JobModel, WorkspaceResult):
+                await session.execute(delete(model).where(model.repository_id == repository_id))
+            await session.execute(delete(RepositoryShare).where(RepositoryShare.repository_id == repository_id))
+            repo.status = RepositoryStatus.REMOVED.value
+            repo.path = None
+            repo.url = None
+            repo.branch = None
+            repo.description = None
+            repo.access_token = None
+            repo.owner_user_id = None
+            repo.file_count = 0
+            repo.symbol_count = 0
+            repo.language_distribution = {}
+            repo.index_errors = []
+            repo.last_indexed_commit = None
+            repo.name = "Removed repository"
+            repo.updated_at = datetime.now(timezone.utc)
+            record_repository_event(session, request, repository_id, "repository_removed")
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            logger.exception("Repository removal failed for %s", repository_id)
+            raise HTTPException(503, "Repository data could not be fully removed. Retry after checking service health.") from None
+    logger.info("Repository data removed: %s", repository_id)
 
 
 @router.get("/{repository_id}/workspace")

@@ -1,8 +1,9 @@
 import pytest
 import tempfile
 import os
+from pathlib import Path
 from datetime import datetime, timezone
-from sqlalchemy import text
+from sqlalchemy import text, select, func
 
 from app.db.engine import get_session_factory
 from app.db.models import FileModel, JobModel, RepositoryModel, SymbolModel
@@ -172,7 +173,26 @@ async def test_status_reports_index_job_separately_from_other_jobs(client):
 
 
 @pytest.mark.asyncio
-async def test_delete_repository(client):
+async def test_delete_repository(client, monkeypatch):
+    class GraphStore:
+        async def delete_nodes_by_property(self, label, key, value):
+            return 0
+
+    class VectorStore:
+        async def delete_by_repository(self, repository_id):
+            return 0
+
+        async def save(self):
+            return None
+
+    class Knowledge:
+        async def get_graph_store(self):
+            return GraphStore()
+
+        async def get_vector_store(self):
+            return VectorStore()
+
+    monkeypatch.setattr("app.api.v1.repositories.get_knowledge_service", lambda: Knowledge())
     with tempfile.TemporaryDirectory() as tmpdir:
         create_resp = await client.post("/api/v1/repositories", json={
             "name": "deletable-repo",
@@ -183,10 +203,116 @@ async def test_delete_repository(client):
         
         del_resp = await client.delete(f"/api/v1/repositories/{repo_id}")
         assert del_resp.status_code == 204
+        # A developer-owned local checkout is not managed or removed by RepoMind.
+        assert Path(tmpdir).is_dir()
         
         # Should now be "not found" (soft deleted)
         get_resp = await client.get(f"/api/v1/repositories/{repo_id}")
         assert get_resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_delete_repository_purges_hosted_checkout_and_indexed_records(client, app, monkeypatch, tmp_path):
+    from app.core.config import get_settings
+    from app.db.engine import get_session_factory
+    from app.db.models import AnalysisModel, FileModel, RepositoryModel, SymbolModel, WorkflowModel, WorkspaceResult
+
+    class GraphStore:
+        def __init__(self):
+            self.deleted = []
+            self.saved = False
+
+        async def delete_nodes_by_property(self, label, key, value):
+            self.deleted.append((label, key, value))
+            return 1
+
+        async def save_snapshot(self):
+            self.saved = True
+
+    class VectorStore:
+        def __init__(self):
+            self.deleted = []
+            self.saved = False
+
+        async def delete_by_repository(self, repository_id):
+            self.deleted.append(repository_id)
+            return 1
+
+        async def save(self):
+            self.saved = True
+
+    class Knowledge:
+        def __init__(self):
+            self.graph = GraphStore()
+            self.vector = VectorStore()
+
+        async def get_graph_store(self):
+            return self.graph
+
+        async def get_vector_store(self):
+            return self.vector
+
+    settings = get_settings()
+    repos_root = tmp_path / "repos"
+    settings.repos_dir = repos_root
+    monkeypatch.setattr("app.api.v1.repositories.get_settings", lambda: settings)
+    knowledge = Knowledge()
+    monkeypatch.setattr("app.api.v1.repositories.get_knowledge_service", lambda: knowledge)
+
+    created = await client.post("/api/v1/repositories", json={
+        "name": "private-hosted", "source": "git_url",
+        "url": "https://github.com/example/private-hosted",
+    })
+    assert created.status_code == 201
+    repository_id = created.json()["id"]
+    checkout = repos_root / repository_id
+    checkout.mkdir(parents=True)
+    (checkout / "secret.py").write_text("PRIVATE_SOURCE = True", encoding="utf-8")
+
+    async with get_session_factory()() as session:
+        repo = await session.get(RepositoryModel, repository_id)
+        repo.path = str(checkout)
+        repo.file_count = 1
+        repo.symbol_count = 1
+        file = FileModel(id="file-1", repository_id=repository_id, path="secret.py")
+        session.add(file)
+        await session.flush()
+        session.add(SymbolModel(
+            id="symbol-1", repository_id=repository_id, file_id=file.id,
+            name="secret", qualified_name="secret", symbol_type="variable",
+            language="python", start_line=1, end_line=1, stable_id=f"{repository_id}:secret.py:secret",
+        ))
+        session.add(AnalysisModel(
+            id="analysis-1", repository_id=repository_id, analysis_type="bug",
+            request={"private": True}, result={"private": True}, status="completed",
+        ))
+        session.add(WorkflowModel(
+            id="workflow-1", repository_id=repository_id,
+            request="private request", report={"private": True}, status="completed",
+        ))
+        session.add(WorkspaceResult(
+            id="result-1", record_type="review", repository_id=repository_id,
+            payload={"private": True}, revision=1,
+        ))
+        await session.commit()
+
+    response = await client.delete(f"/api/v1/repositories/{repository_id}")
+    assert response.status_code == 204
+    assert not checkout.exists()
+    assert knowledge.graph.deleted == [
+        ("Repository", "id", repository_id), ("", "repository_id", repository_id),
+    ]
+    assert knowledge.graph.saved
+    assert knowledge.vector.deleted == [repository_id]
+    assert knowledge.vector.saved
+
+    async with get_session_factory()() as session:
+        repo = await session.get(RepositoryModel, repository_id)
+        assert repo.status == "removed"
+        assert repo.path is None and repo.url is None and repo.access_token is None
+        assert repo.file_count == 0 and repo.symbol_count == 0
+        for model in (FileModel, SymbolModel, AnalysisModel, WorkflowModel, WorkspaceResult):
+            assert await session.scalar(select(func.count()).select_from(model)) == 0
 
 
 @pytest.mark.asyncio
