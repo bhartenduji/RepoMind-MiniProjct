@@ -5,7 +5,5 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-User=azureuser
-Group=azureuser
 UMask=0077
-ExecStart=/usr/bin/bash /home/azureuser/repomind/scripts/azure_sqlite_backup.sh
+ExecStart=/usr/bin/bash /usr/local/libexec/repomind/azure_sqlite_backup.sh

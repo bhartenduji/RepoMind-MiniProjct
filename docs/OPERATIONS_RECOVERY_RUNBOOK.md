@@ -14,16 +14,15 @@ before rebuilding containers. To enable daily snapshots on the Azure VM, run onc
 
 ```bash
 cd /home/azureuser/repomind
-sudo install -m 0644 scripts/systemd/repomind-sqlite-backup.service /etc/systemd/system/
-sudo install -m 0644 scripts/systemd/repomind-sqlite-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now repomind-sqlite-backup.timer
-sudo systemctl start repomind-sqlite-backup.service
+sudo bash scripts/install_azure_backup_timer.sh
 sudo systemctl status repomind-sqlite-backup.service --no-pager
 sudo systemctl list-timers repomind-sqlite-backup.timer --no-pager
 ```
 
-The scheduled run is 02:00 UTC (07:30 India Standard Time). After every release,
+The timer uses a root-owned copy of the snapshot script. Docker and the local backup
+directory are root-only on this VM; the Git checkout is not executed by the timer.
+Reinstall after changing the snapshot script or service unit. The scheduled run is
+02:00 UTC (07:30 India Standard Time). After every release,
 confirm the timer and most recent backup. The snapshot covers the SQLite database
 only. It is on the same VM and is **not** disaster recovery or an off-site copy.
 Repository checkouts, artifacts, Neo4j, and the encryption key still need the
@@ -32,7 +31,8 @@ access-controlled location and perform a restore drill before production use.
 
 ## Backup (maintenance window)
 
-Run as `azureuser` from `/home/azureuser/repomind`:
+Run in a root shell (`sudo -i`) from `/home/azureuser/repomind`. On the
+current VM, `azureuser` cannot access the Docker socket or root-owned backups.
 
 ```bash
 set -eu

@@ -60,6 +60,7 @@ set -eu
 cd /home/azureuser/repomind
 git -c safe.directory=/home/azureuser/repomind pull --ff-only origin main
 bash scripts/azure_release.sh
+sudo bash scripts/install_azure_backup_timer.sh
 ```
 
 The Azure build packages the publisher's full-precision ONNX encoder and tokenizer for the default MiniLM model. Docker verifies both downloads against pinned checksums. The first search opens the packaged model locally. The standard Sentence Transformers loader can still use the persistent `embedding-cache` volume for other models or if the packaged model fails to load.
