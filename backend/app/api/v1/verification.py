@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.repository_audit import record_repository_event
@@ -13,6 +14,15 @@ from app.sandbox.verifier import VerificationService
 from app.schemas.verification import VerificationRunRequest, VerificationRunResponse
 
 router = APIRouter(prefix="/verification", tags=["verification"])
+
+
+def _safe_test_summary(payload: dict) -> dict[str, int]:
+    summary = payload.get("test_summary") or {}
+    return {
+        key: value for key, value in summary.items()
+        if key in {"total", "passed", "failed", "errors", "skipped"}
+        and isinstance(value, int) and not isinstance(value, bool)
+    }
 
 _docker_desktop_paths = (
     Path(r"C:\Program Files\Docker\Docker\Docker Desktop.exe"),
@@ -91,6 +101,26 @@ async def run_verification(payload: VerificationRunRequest, request: Request,
                             "verification_completed", response.run_id)
     await session.commit()
     return response
+
+
+@router.get("/repositories/{repository_id}/runs")
+async def list_repository_verification_runs(repository_id: str, session: AsyncSession = Depends(get_session)):
+    """Return recent, content-free verification summaries for review evidence selection."""
+    repo = await session.get(RepositoryModel, repository_id)
+    if not repo or repo.status == "removed":
+        raise HTTPException(status_code=404, detail="Repository not found")
+    records = (await session.scalars(select(WorkspaceResult).where(
+        WorkspaceResult.repository_id == repository_id,
+        WorkspaceResult.record_type == "verification",
+    ).order_by(WorkspaceResult.created_at.desc()).limit(25))).all()
+    return [{
+        "id": record.id,
+        "status": record.payload.get("status", "unknown"),
+        "passed": bool(record.payload.get("passed")),
+        "attempts_count": record.payload.get("attempts_count", 0),
+        "test_summary": _safe_test_summary(record.payload),
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+    } for record in records]
 
 
 @router.get("/{run_id}", response_model=VerificationRunResponse)

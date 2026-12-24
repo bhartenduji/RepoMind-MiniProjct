@@ -1,5 +1,5 @@
 import { RepositorySource } from '../components/RepositorySource';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckSquare,
   Play,
@@ -14,7 +14,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { api } from '../services/api';
-import { ReviewResponse, ReviewFinding } from '../types';
+import { ReviewResponse, ReviewFinding, VerificationRunSummary } from '../types';
 
 const SAMPLE_REVIEW_DIFF = `--- a/backend/app/auth/tokens.py
 +++ b/backend/app/auth/tokens.py
@@ -41,6 +41,20 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
   const [pullRequestNumber, setPullRequestNumber] = useState('');
   const [importingPullRequest, setImportingPullRequest] = useState(false);
   const [importedPullRequest, setImportedPullRequest] = useState<number | null>(null);
+  const [verificationRuns, setVerificationRuns] = useState<VerificationRunSummary[]>([]);
+  const [verificationRunId, setVerificationRunId] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setVerificationRuns([]);
+    setVerificationRunId('');
+    if (selectedRepoId) {
+      api.verification.listRepositoryRuns(selectedRepoId)
+        .then(runs => { if (active) setVerificationRuns(runs); })
+        .catch(() => { if (active) setVerificationRuns([]); });
+    }
+    return () => { active = false; };
+  }, [selectedRepoId]);
 
   const inputText = mode === 'source' ? sourceText : diffText;
   const canReview = Boolean(inputText.trim()) && (mode === 'diff' || Boolean(sourceFile && selectedRepoId));
@@ -71,7 +85,8 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
     setError(null);
     try {
       const res = await api.reviews.submitReview(mode === 'diff' ? diffText : '', selectedRepoId,
-        mode === 'source' ? sourceFile : undefined, mode === 'diff' ? importedPullRequest ?? undefined : undefined);
+        mode === 'source' ? sourceFile : undefined, mode === 'diff' ? importedPullRequest ?? undefined : undefined,
+        mode === 'diff' ? verificationRunId || undefined : undefined);
       setReview(res);
     } catch (err: any) {
       setError(err.message || 'Code review process failed');
@@ -148,6 +163,15 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
               {importingPullRequest ? 'Importing...' : 'Import PR diff'}
             </button>
             {importedPullRequest !== null && <span className="text-xs rm-muted">Imported PR #{importedPullRequest}</span>}
+            <label htmlFor="review-verification-run" className="sr-only">Link a verification run</label>
+            <select id="review-verification-run" value={verificationRunId} onChange={event => setVerificationRunId(event.target.value)}
+              disabled={!selectedRepoId || loading || verificationRuns.length === 0}
+              className="min-w-48 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 dark:border-workspace-line dark:bg-workspace-raised dark:text-workspace-ink">
+              <option value="">No verification linked</option>
+              {verificationRuns.map(run => <option key={run.id} value={run.id}>
+                {run.status} · {run.id.slice(0, 12)} · {run.attempts_count} attempt{run.attempts_count === 1 ? '' : 's'}
+              </option>)}
+            </select>
           </div>}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-workspace-line">
             <span className="text-xs font-semibold text-slate-800 dark:text-workspace-ink uppercase tracking-wider">
@@ -241,6 +265,15 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-workspace-line px-3 py-2 font-semibold text-slate-700 dark:text-workspace-ink hover:border-slate-400">
                 Source: GitHub PR #{review.provenance.pull_request_number}
               </a>}
+              {review.impact_analysis && <div className="rounded-xl border border-slate-200 dark:border-workspace-line p-3 space-y-2">
+                <div className="font-semibold text-slate-800 dark:text-workspace-ink">Impact evidence · {review.impact_analysis.status}</div>
+                <p className="rm-muted">{review.impact_analysis.impact_summary}</p>
+                {review.impact_analysis.affected_files.length > 0 && <p className="rm-muted">Affected files: {review.impact_analysis.affected_files.slice(0, 8).map(file => file.path).join(', ')}{review.impact_analysis.affected_files.length > 8 ? '…' : ''}</p>}
+                {review.impact_analysis.affected_tests.length > 0 && <p className="rm-muted">Related tests: {review.impact_analysis.affected_tests.slice(0, 8).join(', ')}{review.impact_analysis.affected_tests.length > 8 ? '…' : ''}</p>}
+              </div>}
+              {review.verification_evidence && <div className="rounded-xl border border-slate-200 dark:border-workspace-line p-3 text-slate-700 dark:text-workspace-ink">
+                Linked verification: <strong>{review.verification_evidence.status}</strong> · {review.verification_evidence.run_id}
+              </div>}
               <div className={review.review_mode === 'source' ? 'grid gap-2.5' : 'grid grid-cols-3 gap-2.5'}>
                 <div className="p-3 bg-slate-50 dark:bg-workspace-raised rounded-2xl border border-slate-100 dark:border-workspace-line">
                   <span className="text-[10px] rm-muted uppercase font-semibold">Total Issues</span>

@@ -46,6 +46,7 @@ async def test_private_repository_views_reject_other_accounts(client, monkeypatc
         f"{base}/workspace", f"{base}/report", f"{base}/report/markdown",
         f"{base}/report/pdf", f"{base}/report/html", f"{base}/history",
         f"{base}/git-insights", f"{base}/audit",
+        f"/api/v1/verification/repositories/{repository_id}/runs",
         f"/api/v1/projects/{repository_id}/health",
         f"/api/v1/teams/repositories/{repository_id}/shares",
     ]

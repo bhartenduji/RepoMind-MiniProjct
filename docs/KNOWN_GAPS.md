@@ -24,7 +24,7 @@
 - Repository inventory and architecture graph counts now include versioned definitions and index snapshot identity in their APIs; the Explorer exposes the architecture count scope. Report and intelligence metrics still need consistent definitions and scope.
 - Large architecture graphs now have a stable JSON export, search jump, relationship filter, strongest-link view, and evidence-based cycle rings on GitHub main. They still need live release checks and scale tests across repositories of different sizes.
 - A public health load smoke is recorded in [LOAD_TEST_RESULTS.md](LOAD_TEST_RESULTS.md): all requests succeeded, but 20-way concurrency produced a median ~4.9 s latency. Backend/proxy timing and capacity tuning are still required.
-- PR diff import is implemented, and the review API rechecks the imported content against GitHub before retaining the PR number and canonical URL at review and finding level. Findings still need explicit impact-graph and verification-result links, plus false-positive evaluation on a reviewed PR set.
+- PR diff import is implemented, and the review API rechecks the imported content against GitHub before retaining the PR number and canonical URL at review and finding level. Review findings now link to graph impact results and, when the reviewer selects a same-repository run, a verification result. False-positive evaluation on a reviewed PR set remains.
 - The local intelligence capabilities are baselines. The team's high-end model integration remains pending until explicitly authorized; its evaluation and deployment gates are tracked in [model-roadmap.md](model-roadmap.md).
 
 ## Release evidence still needed

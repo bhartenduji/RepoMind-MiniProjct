@@ -19,6 +19,7 @@ import {
   ReviewResponse,
   TestGenerationResponse,
   VerificationResult,
+  VerificationRunSummary,
   ProjectHealthReport,
   RepositoryFileItem,
   RepositoryFilesResponse,
@@ -226,10 +227,10 @@ export const api = {
 
   // 6. Reviews & Verification
   reviews: {
-    submitReview: async (diffText: string, repositoryId?: string, filePath?: string, pullRequestNumber?: number): Promise<ReviewResponse> => {
+    submitReview: async (diffText: string, repositoryId?: string, filePath?: string, pullRequestNumber?: number, verificationRunId?: string): Promise<ReviewResponse> => {
       return fetchJson<ReviewResponse>('/reviews', {
         method: 'POST',
-        body: JSON.stringify({ diff_text: diffText, repository_id: repositoryId, file_path: filePath, pull_request_number: pullRequestNumber }),
+        body: JSON.stringify({ diff_text: diffText, repository_id: repositoryId, file_path: filePath, pull_request_number: pullRequestNumber, verification_run_id: verificationRunId }),
       });
     },
     generateTest: async (targetFile: string, snippet?: string, repositoryId?: string, targetSymbol?: string, behaviorCases?: unknown[]): Promise<TestGenerationResponse> => {
@@ -282,6 +283,8 @@ export const api = {
 
   // Verification & Sandbox Alias
   verification: {
+    listRepositoryRuns: async (repositoryId: string): Promise<VerificationRunSummary[]> =>
+      fetchJson(`/verification/repositories/${repositoryId}/runs`),
     getSandboxStatus: async (): Promise<{
       docker_installed: boolean;
       desktop_exe_found: boolean;

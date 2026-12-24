@@ -71,6 +71,10 @@ async def test_review_reads_clean_checkout_file_without_a_diff(client, checkout)
 
 @pytest.mark.asyncio
 async def test_pull_request_review_keeps_source_link_in_finding_provenance(client, checkout, monkeypatch):
+    from app.db.engine import get_session_factory
+    from app.db.models import WorkspaceResult
+    from app.schemas.intelligence import ImpactAnalysisResponse
+
     root, _ = checkout
     created = await client.post("/api/v1/repositories", json={
         "name": "PR provenance fixture", "source": "local", "path": str(root),
@@ -91,8 +95,33 @@ async def test_pull_request_review_keeps_source_link_in_finding_provenance(clien
         return diff
 
     monkeypatch.setattr("app.api.v1.reviews.fetch_pull_request_diff", current_pr_diff)
+    async def impact_for_review(request, session):
+        assert request.repository_id == repo_id
+        return ImpactAnalysisResponse(
+            model_name="impact_prediction", model_version="test", status="success",
+            impact_summary="one downstream file and one test are linked",
+            affected_files=[{"path": "service.py", "relationship_type": "IMPORTS", "distance": 1}],
+            affected_tests=["tests/test_auth.py"],
+        )
+
+    monkeypatch.setattr("app.api.v1.intelligence.analyze_impact", impact_for_review)
+    async with get_session_factory()() as session:
+        session.add(WorkspaceResult(
+            id="verify-linked-1", record_type="verification", repository_id=repo_id,
+            payload={"run_id": "verify-linked-1", "repository_id": repo_id,
+                     "status": "PASSED", "passed": True, "attempts_count": 1,
+                     "test_summary": {"passed": 39, "failed": 0,
+                                      "cases": [{"id": "internal/private/test_auth.py::test_case"}]}},
+        ))
+        await session.commit()
+
+    run_list = await client.get(f"/api/v1/verification/repositories/{repo_id}/runs")
+    assert run_list.status_code == 200
+    assert run_list.json()[0]["id"] == "verify-linked-1"
+    assert run_list.json()[0]["test_summary"] == {"passed": 39, "failed": 0}
     response = await client.post("/api/v1/reviews", json={
         "repository_id": repo_id, "diff_text": diff, "pull_request_number": 27,
+        "verification_run_id": "verify-linked-1",
     })
     assert response.status_code == 200
     review = response.json()
@@ -100,6 +129,22 @@ async def test_pull_request_review_keeps_source_link_in_finding_provenance(clien
     assert review["provenance"]["pull_request_url"] == "https://github.com/example/project/pull/27"
     assert review["findings"]
     assert review["findings"][0]["provenance"]["pull_request_url"] == review["provenance"]["pull_request_url"]
+    assert review["impact_analysis"]["id"] == f"{review['id']}:impact"
+    assert review["impact_analysis"]["affected_tests"] == ["tests/test_auth.py"]
+    assert review["verification_evidence"]["run_id"] == "verify-linked-1"
+    assert review["verification_evidence"]["status"] == "PASSED"
+    assert review["verification_evidence"]["test_summary"] == {"passed": 39, "failed": 0}
+    assert review["findings"][0]["provenance"]["impact_analysis_id"] == review["impact_analysis"]["id"]
+    assert review["findings"][0]["provenance"]["verification_run_id"] == "verify-linked-1"
+
+    separate_repo = await client.post("/api/v1/repositories", json={
+        "name": "another review fixture", "source": "local", "path": str(root),
+    })
+    cross_repository = await client.post("/api/v1/reviews", json={
+        "repository_id": separate_repo.json()["id"], "diff_text": diff,
+        "verification_run_id": "verify-linked-1",
+    })
+    assert cross_repository.status_code == 404
 
 
 @pytest.mark.asyncio

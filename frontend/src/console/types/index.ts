@@ -389,6 +389,9 @@ export interface ReviewFinding {
     pull_request_url?: string | null;
     indexed_commit?: string | null;
     checkout_base_commit?: string | null;
+    impact_analysis_id?: string | null;
+    verification_run_id?: string | null;
+    verification_status?: string | null;
   };
 }
 
@@ -410,7 +413,26 @@ export interface ReviewResponse {
     pull_request_url?: string | null;
     indexed_commit?: string | null;
     checkout_base_commit?: string | null;
+    verification_run_id?: string | null;
   };
+  impact_analysis?: {
+    id: string;
+    model_name: string;
+    model_version: string;
+    status: string;
+    impact_summary: string;
+    changed_files: Array<{ path: string }>;
+    affected_files: Array<{ path: string; relationship_type: string; distance: number }>;
+    affected_tests: string[];
+  } | null;
+  verification_evidence?: {
+    run_id: string;
+    status: string;
+    passed: boolean;
+    attempts_count: number;
+    test_summary: Record<string, unknown>;
+    created_at?: string | null;
+  } | null;
   created_at: string;
 }
 
@@ -430,6 +452,15 @@ export interface VerificationResult {
   tests_passed: number;
   tests_failed: number;
   docker_active: boolean;
+}
+
+export interface VerificationRunSummary {
+  id: string;
+  status: string;
+  passed: boolean;
+  attempts_count: number;
+  test_summary: Record<string, unknown>;
+  created_at?: string | null;
 }
 
 export interface ProjectHealthReport {

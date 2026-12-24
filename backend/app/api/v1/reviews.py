@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 import uuid
 import subprocess
+import logging
 from pathlib import Path
 
 from app.db.engine import get_session
-from app.db.models import RepositoryModel
+from app.db.models import RepositoryModel, WorkspaceResult
 from app.ingestion.workspace import checkout_file, read_source_file
 from app.agents.code_reviewer import CodeReviewerAgent
 from app.agents.test_generator import TestGeneratorAgent
@@ -21,6 +22,7 @@ from app.api.v1.pull_request_diff import fetch_pull_request_diff, PullRequestDif
 
 router = APIRouter(tags=["reviews"])
 REVIEW_ENGINE_VERSION = "code_reviewer_rules_v1"
+logger = logging.getLogger(__name__)
 
 
 def checkout_commit(repo_path: str | None) -> str | None:
@@ -42,6 +44,7 @@ class ReviewRequest(BaseModel):
     file_path: Optional[str] = None
     repository_id: Optional[str] = None
     pull_request_number: Optional[int] = Field(default=None, gt=0)
+    verification_run_id: Optional[str] = Field(default=None, max_length=36)
 
 
 class GenerateTestRequest(BaseModel):
@@ -66,6 +69,7 @@ async def submit_review(req: ReviewRequest, request: Request,
     indexed_commit = None
     pull_request_url = None
     repository = None
+    verification_evidence = None
     if req.repository_id:
         repository = await session.get(RepositoryModel, req.repository_id)
         if not repository: raise HTTPException(404, "Repository not found")
@@ -81,6 +85,26 @@ async def submit_review(req: ReviewRequest, request: Request,
             pull_request_url = f"https://github.com/{owner}/{name}/pull/{req.pull_request_number}"
     elif req.pull_request_number is not None:
         raise HTTPException(422, "Pull request provenance requires a selected repository.")
+    if req.verification_run_id:
+        if not req.repository_id:
+            raise HTTPException(422, "Verification evidence requires a selected repository.")
+        verification = await session.get(WorkspaceResult, req.verification_run_id)
+        if (not verification or verification.record_type != "verification"
+                or verification.repository_id != req.repository_id):
+            raise HTTPException(404, "Verification run not found for this repository.")
+        payload = verification.payload or {}
+        verification_evidence = {
+            "run_id": verification.id,
+            "status": payload.get("status", "unknown"),
+            "passed": bool(payload.get("passed")),
+            "attempts_count": payload.get("attempts_count", 0),
+            "test_summary": {
+                key: value for key, value in (payload.get("test_summary") or {}).items()
+                if key in {"total", "passed", "failed", "errors", "skipped"}
+                and isinstance(value, int) and not isinstance(value, bool)
+            },
+            "created_at": verification.created_at.isoformat() if verification.created_at else None,
+        }
     source = None
     if req.file_path:
         if req.pull_request_number is not None:
@@ -113,6 +137,20 @@ async def submit_review(req: ReviewRequest, request: Request,
     result = await agent.execute(context)
     reviewed_commit = await to_thread(checkout_commit, repo_path)
     review_mode = "source" if source is not None else "diff"
+    review_id = f"rev-{uuid.uuid4().hex[:8]}"
+    impact_analysis = None
+    review_warnings = list(result.warnings or [])
+    if req.diff_text.strip() and req.repository_id:
+        try:
+            from app.api.v1.intelligence import analyze_impact
+            from app.schemas.intelligence import ImpactAnalysisRequest
+            impact = await analyze_impact(
+                ImpactAnalysisRequest(repository_id=req.repository_id, diff_text=req.diff_text), session,
+            )
+            impact_analysis = {"id": f"{review_id}:impact", **impact.model_dump(mode="json")}
+        except Exception:
+            logger.exception("Impact evidence could not be attached to review %s", review_id)
+            review_warnings.append("Impact evidence could not be loaded for this review.")
     findings = [
         {**finding, "provenance": {
             "engine": agent.name,
@@ -124,10 +162,12 @@ async def submit_review(req: ReviewRequest, request: Request,
             "line_number": finding.get("line_number"),
             "pull_request_number": req.pull_request_number,
             "pull_request_url": pull_request_url,
+            "impact_analysis_id": impact_analysis.get("id") if impact_analysis else None,
+            "verification_run_id": verification_evidence.get("run_id") if verification_evidence else None,
+            "verification_status": verification_evidence.get("status") if verification_evidence else None,
         }}
         for finding in result.findings
     ]
-    review_id = f"rev-{uuid.uuid4().hex[:8]}"
     if req.repository_id:
         record_repository_event(session, request, req.repository_id, "review_completed", review_id)
         await session.commit()
@@ -138,11 +178,14 @@ async def submit_review(req: ReviewRequest, request: Request,
         "review_mode": review_mode,
         "status": result.status,
         "findings": findings,
+        "impact_analysis": impact_analysis,
+        "verification_evidence": verification_evidence,
         "provenance": {"engine": agent.name, "engine_version": REVIEW_ENGINE_VERSION,
                        "indexed_commit": indexed_commit, "checkout_base_commit": reviewed_commit,
                        "pull_request_number": req.pull_request_number,
-                       "pull_request_url": pull_request_url},
-        "warnings": result.warnings,
+                       "pull_request_url": pull_request_url,
+                       "verification_run_id": verification_evidence.get("run_id") if verification_evidence else None},
+        "warnings": review_warnings,
         "approval_recommendation": result.data.get("approval_recommendation", "APPROVE"),
         "patch_prediction": result.data.get("patch_prediction"),
         "risk_score": result.data.get("risk_score"),
