@@ -2,8 +2,11 @@ import pytest
 import tempfile
 from io import BytesIO
 from pathlib import Path
+import uuid
 from httpx import AsyncClient
 from pypdf import PdfReader
+from app.db.engine import get_session_factory
+from app.db.models import WorkspaceResult
 
 from app.parsers.database_schema import DatabaseSchemaExtractor
 from app.parsers.api_routes import ApiRouteExtractor
@@ -134,6 +137,19 @@ class Item(Base):
         })
         assert create_res.status_code == 201
         repo_id = create_res.json()["id"]
+        async with get_session_factory()() as session:
+            session.add(WorkspaceResult(
+                id=str(uuid.uuid4()), record_type="review_feedback", repository_id=repo_id,
+                payload={
+                    "feedback_version": "review_feedback_v1",
+                    "findings": [{"id": "finding-1"}, {"id": "finding-2"}],
+                    "feedback": [
+                        {"finding_id": "finding-1", "actor_id": "private-reviewer-id", "outcome": "useful"},
+                        {"finding_id": "finding-2", "actor_id": "private-reviewer-id", "outcome": "needs_context"},
+                    ],
+                },
+            ))
+            await session.commit()
 
         # 1. Test JSON report endpoint
         report_res = await client.get(f"/api/v1/repositories/{repo_id}/report")
@@ -156,6 +172,13 @@ class Item(Base):
         assert report_data["metric_version"] == "repository_report_v1"
         assert report_data["metric_definitions"]["test_ratio"]["denominator"] == "source_files_count (minimum 1 for division)"
         assert "not code coverage" in report_data["metric_definitions"]["test_ratio"]["definition"]
+        assert report_data["review_feedback"]["reviews_with_feedback"] == 1
+        assert report_data["review_feedback"]["findings_total"] == 2
+        assert report_data["review_feedback"]["votes_total"] == 2
+        assert report_data["review_feedback"]["outcome_counts"] == {
+            "useful": 1, "incorrect": 0, "needs_context": 1,
+        }
+        assert "private-reviewer-id" not in str(report_data["review_feedback"])
 
         # 2. Test Markdown export endpoint
         md_res = await client.get(f"/api/v1/repositories/{repo_id}/report/markdown")
@@ -166,6 +189,8 @@ class Item(Base):
         assert "**Indexed commit:** `unavailable`" in md_res.text
         assert "### Metric definitions and scope" in md_res.text
         assert "`test_ratio`" in md_res.text
+        assert "### Reviewer feedback summary" in md_res.text
+        assert "votes: 2" in md_res.text
         assert "## F. Database Schemas & Entity-Relationship (ER) Diagram" in md_res.text
 
         # 2b. The brief PDF remains one page and identifies the definition set.
@@ -174,6 +199,7 @@ class Item(Base):
         pdf_reader = PdfReader(BytesIO(pdf_res.content))
         assert len(pdf_reader.pages) == 1
         assert "repository_report_v1" in (pdf_reader.pages[0].extract_text() or "")
+        assert "Reviewer feedback: 2 structured votes" in (pdf_reader.pages[0].extract_text() or "")
 
         # 3. Test HTML export endpoint
         html_res = await client.get(f"/api/v1/repositories/{repo_id}/report/html")

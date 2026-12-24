@@ -352,6 +352,20 @@ export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }
                     </div>)}
                   </dl>
                 </details>
+
+                <section className="vercel-card p-6 space-y-3" aria-labelledby="review-feedback-heading">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 id="review-feedback-heading" className="text-sm font-bold text-slate-900 dark:text-workspace-ink">Reviewer feedback</h3>
+                    <span className="font-mono text-[11px] rm-muted">{report.review_feedback.feedback_version}</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div><strong className="block text-lg text-slate-900 dark:text-workspace-ink">{report.review_feedback.votes_total}</strong><span className="text-[11px] rm-muted">votes</span></div>
+                    <div><strong className="block text-lg text-emerald-700 dark:text-workspace-success">{report.review_feedback.outcome_counts.useful}</strong><span className="text-[11px] rm-muted">useful</span></div>
+                    <div><strong className="block text-lg text-rose-700 dark:text-workspace-error">{report.review_feedback.outcome_counts.incorrect}</strong><span className="text-[11px] rm-muted">incorrect</span></div>
+                    <div><strong className="block text-lg text-amber-700 dark:text-workspace-warning">{report.review_feedback.outcome_counts.needs_context}</strong><span className="text-[11px] rm-muted">needs context</span></div>
+                  </div>
+                  <p className="text-xs rm-muted">{report.review_feedback.interpretation}</p>
+                </section>
               </div>
             )}
 

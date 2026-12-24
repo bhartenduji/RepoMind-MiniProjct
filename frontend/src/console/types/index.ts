@@ -620,6 +620,14 @@ export interface ComprehensiveRepositoryReport {
     symbols_per_file: number;
     parse_errors_count: number;
   };
+  review_feedback: {
+    feedback_version: string;
+    reviews_with_feedback: number;
+    findings_total: number;
+    votes_total: number;
+    outcome_counts: Record<'useful' | 'incorrect' | 'needs_context', number>;
+    interpretation: string;
+  };
   security: {
     secrets_audited_count: number;
     secrets_flagged_count: number;

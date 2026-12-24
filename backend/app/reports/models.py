@@ -120,6 +120,19 @@ class LimitationsSection(BaseModel):
     known_limitations: list[str] = Field(default_factory=list)
 
 
+class ReviewFeedbackSection(BaseModel):
+    feedback_version: str = "review_feedback_v1"
+    reviews_with_feedback: int = 0
+    findings_total: int = 0
+    votes_total: int = 0
+    outcome_counts: dict[str, int] = Field(default_factory=lambda: {
+        "useful": 0, "incorrect": 0, "needs_context": 0,
+    })
+    interpretation: str = (
+        "Reviewer opinions are product feedback, not confirmed false-positive labels or model accuracy."
+    )
+
+
 class ComprehensiveRepositoryReport(BaseModel):
     repository_id: str
     repository_name: str
@@ -140,5 +153,6 @@ class ComprehensiveRepositoryReport(BaseModel):
     git_analytics: GitSection
     code_quality: QualitySection
     security: SecuritySection
+    review_feedback: ReviewFeedbackSection = Field(default_factory=ReviewFeedbackSection)
     roadmap: RoadmapSection
     limitations: LimitationsSection

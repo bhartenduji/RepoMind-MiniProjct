@@ -69,6 +69,7 @@ def render_report_pdf(report: "ComprehensiveRepositoryReport") -> bytes:
     paragraph(f"Dependency analysis found {len(deps.circular_dependencies):,} cycles "
               f"and {len(deps.hotspots):,} hotspots.")
     paragraph(f"Indexing recorded {report.code_quality.parse_errors_count:,} parse errors.")
+    paragraph(f"Reviewer feedback: {report.review_feedback.votes_total:,} structured votes; opinions, not measured accuracy.", 8, limit=120)
 
     heading("Recommended next steps")
     for item in summary.top_recommendations[:2] or ["No recommendations recorded."]:

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.logging import get_logger
-from app.db.models import RepositoryModel, FileModel, SymbolModel, JobModel
+from app.db.models import RepositoryModel, FileModel, SymbolModel, JobModel, WorkspaceResult
 from app.parsers.database_schema import DatabaseSchemaExtractor
 from app.parsers.api_routes import ApiRouteExtractor
 from app.parsers.config_extractor import ConfigExtractor
@@ -29,6 +29,7 @@ from app.reports.models import (
     SecuritySection,
     RoadmapSection,
     LimitationsSection,
+    ReviewFeedbackSection,
 )
 from app.core.metric_dictionary import REPORT_METRIC_VERSION, REPORT_METRICS
 
@@ -292,6 +293,34 @@ class ComprehensiveReportGenerator:
             ],
         )
 
+        feedback_records = (await self.session.execute(
+            select(WorkspaceResult).where(
+                WorkspaceResult.repository_id == repository_id,
+                WorkspaceResult.record_type == "review_feedback",
+            )
+        )).scalars().all()
+        outcome_counts = {"useful": 0, "incorrect": 0, "needs_context": 0}
+        reviews_with_feedback = 0
+        findings_total = 0
+        votes_total = 0
+        for feedback_record in feedback_records:
+            payload = feedback_record.payload or {}
+            findings_total += len(payload.get("findings") or [])
+            votes = payload.get("feedback") or []
+            if votes:
+                reviews_with_feedback += 1
+            for vote in votes:
+                outcome = vote.get("outcome") if isinstance(vote, dict) else None
+                if outcome in outcome_counts:
+                    outcome_counts[outcome] += 1
+                    votes_total += 1
+        review_feedback_sec = ReviewFeedbackSection(
+            reviews_with_feedback=reviews_with_feedback,
+            findings_total=findings_total,
+            votes_total=votes_total,
+            outcome_counts=outcome_counts,
+        )
+
         roadmap_sec = RoadmapSection(
             recommendations=recs,
             short_term_priorities=short_term,
@@ -341,6 +370,7 @@ class ComprehensiveReportGenerator:
             git_analytics=git_sec,
             code_quality=qual_sec,
             security=sec_sec,
+            review_feedback=review_feedback_sec,
             roadmap=roadmap_sec,
             limitations=lim_sec,
         )
@@ -378,6 +408,13 @@ class ComprehensiveReportGenerator:
                 f"{definition.get('definition') or 'not specified'} | "
                 f"{definition.get('denominator') or 'none'} |"
             )
+        md.append("\n### Reviewer feedback summary")
+        md.append(
+            f"Reviews with feedback: {report.review_feedback.reviews_with_feedback}; "
+            f"findings: {report.review_feedback.findings_total}; votes: {report.review_feedback.votes_total}. "
+            f"Outcomes: {report.review_feedback.outcome_counts}."
+        )
+        md.append(report.review_feedback.interpretation)
         md.append("\n---\n")
 
         # A. Executive Summary
