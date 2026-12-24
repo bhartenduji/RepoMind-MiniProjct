@@ -377,6 +377,7 @@ export interface WorkflowDetailResponse {
 }
 
 export interface ReviewFinding {
+  id: string;
   file: string;
   line_number: number;
   severity: 'critical' | 'high' | 'medium' | 'low';
@@ -394,6 +395,8 @@ export interface ReviewFinding {
     verification_status?: string | null;
   };
 }
+
+export type ReviewFeedbackOutcome = 'useful' | 'incorrect' | 'needs_context';
 
 export interface ReviewResponse {
   id: string;

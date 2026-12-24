@@ -17,6 +17,7 @@ import {
   WorkflowCreateRequest,
   WorkflowDetailResponse,
   ReviewResponse,
+  ReviewFeedbackOutcome,
   TestGenerationResponse,
   VerificationResult,
   VerificationRunSummary,
@@ -231,6 +232,12 @@ export const api = {
       return fetchJson<ReviewResponse>('/reviews', {
         method: 'POST',
         body: JSON.stringify({ diff_text: diffText, repository_id: repositoryId, file_path: filePath, pull_request_number: pullRequestNumber, verification_run_id: verificationRunId }),
+      });
+    },
+    submitFeedback: async (reviewId: string, findingId: string, outcome: ReviewFeedbackOutcome): Promise<{review_id: string; finding_id: string; outcome: ReviewFeedbackOutcome}> => {
+      return fetchJson(`/reviews/${reviewId}/feedback`, {
+        method: 'POST',
+        body: JSON.stringify({ finding_id: findingId, outcome }),
       });
     },
     generateTest: async (targetFile: string, snippet?: string, repositoryId?: string, targetSymbol?: string, behaviorCases?: unknown[]): Promise<TestGenerationResponse> => {

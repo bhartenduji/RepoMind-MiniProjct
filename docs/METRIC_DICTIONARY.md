@@ -29,3 +29,7 @@ Version: `repository_architecture_v1`. The architecture response and JSON export
 | `edge_counts_by_type` | `total_edges` grouped by relationship type | Relationships per type |
 
 These are counts in the graph query result, not a claim that every discovered file or relationship is present. The depth limit bounds the returned subgraph. An unavailable index job ID or completion time means there is no recorded completed indexing job for that repository in the current database.
+
+## Code review feedback
+
+Version: `review_feedback_v1`. A reviewer may submit one current structured signal per finding: `useful`, `incorrect`, or `needs_context`. Signals are scoped to the reviewer's repository access and retained without diff text, source snippets, suggestions, or diagnostic output. These are reviewer opinions for later analysis; `incorrect` is not automatically counted as a confirmed false positive, and no accuracy or false-positive rate is reported until a reviewed evaluation set and denominator are defined.

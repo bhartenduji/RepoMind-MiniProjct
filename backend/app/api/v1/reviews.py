@@ -1,7 +1,7 @@
 from asyncio import to_thread
 from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
-from typing import Optional, Any
+from typing import Optional, Any, Literal
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 import uuid
@@ -53,6 +53,11 @@ class GenerateTestRequest(BaseModel):
     repository_id: Optional[str] = None
     target_symbol: Optional[str] = None
     behavior_cases: list[dict[str, Any]] = []
+
+
+class ReviewFeedbackRequest(BaseModel):
+    finding_id: str = Field(min_length=36, max_length=36)
+    outcome: Literal["useful", "incorrect", "needs_context"]
 async def load_checkout_source(root: Path, file: str) -> str:
     try:
         return await to_thread(read_source_file, root, file)
@@ -137,7 +142,7 @@ async def submit_review(req: ReviewRequest, request: Request,
     result = await agent.execute(context)
     reviewed_commit = await to_thread(checkout_commit, repo_path)
     review_mode = "source" if source is not None else "diff"
-    review_id = f"rev-{uuid.uuid4().hex[:8]}"
+    review_id = str(uuid.uuid4())
     impact_analysis = None
     review_warnings = list(result.warnings or [])
     if req.diff_text.strip() and req.repository_id:
@@ -152,7 +157,7 @@ async def submit_review(req: ReviewRequest, request: Request,
             logger.exception("Impact evidence could not be attached to review %s", review_id)
             review_warnings.append("Impact evidence could not be loaded for this review.")
     findings = [
-        {**finding, "provenance": {
+        {**finding, "id": str(uuid.uuid4()), "provenance": {
             "engine": agent.name,
             "engine_version": REVIEW_ENGINE_VERSION,
             "review_mode": review_mode,
@@ -169,6 +174,29 @@ async def submit_review(req: ReviewRequest, request: Request,
         for finding in result.findings
     ]
     if req.repository_id:
+        # Retain only compact finding metadata and structured votes. Diffs,
+        # source snippets, suggestions, and diagnostic output stay transient.
+        review_record = {
+            "id": review_id,
+            "feedback_version": "review_feedback_v1",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "findings": [
+                {
+                    "id": finding["id"],
+                    "file": finding.get("file"),
+                    "line_number": finding.get("line_number"),
+                    "severity": finding.get("severity"),
+                    "category": finding.get("category"),
+                    "rule_id": finding.get("rule_id"),
+                }
+                for finding in findings
+            ],
+            "feedback": [],
+        }
+        session.add(WorkspaceResult(
+            id=review_id, record_type="review_feedback", repository_id=req.repository_id,
+            payload=review_record,
+        ))
         record_repository_event(session, request, req.repository_id, "review_completed", review_id)
         await session.commit()
     return {
@@ -193,6 +221,58 @@ async def submit_review(req: ReviewRequest, request: Request,
         "evidence": result.evidence_references,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+@router.post("/reviews/{review_id}/feedback")
+async def submit_review_feedback(
+    review_id: str,
+    req: ReviewFeedbackRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    """Record a private, structured usefulness signal for a review finding."""
+    from sqlalchemy import update
+
+    for _ in range(3):
+        record = await session.get(WorkspaceResult, review_id)
+        if not record or record.record_type != "review_feedback":
+            raise HTTPException(404, "Review not found.")
+        payload = dict(record.payload or {})
+        findings = payload.get("findings") or []
+        if not any(item.get("id") == req.finding_id for item in findings):
+            raise HTTPException(404, "Review finding not found.")
+
+        actor_id = getattr(request.state, "auth_user_id", None) or "local"
+        feedback = list(payload.get("feedback") or [])
+        saved = {
+            "finding_id": req.finding_id,
+            "actor_id": actor_id,
+            "outcome": req.outcome,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        prior = next((item for item in feedback
+                      if item.get("finding_id") == req.finding_id and item.get("actor_id") == actor_id), None)
+        if prior:
+            prior.update(saved)
+        else:
+            feedback.append(saved)
+        payload["feedback"] = feedback
+        result = await session.execute(
+            update(WorkspaceResult)
+            .where(WorkspaceResult.id == review_id, WorkspaceResult.revision == record.revision)
+            .values(payload=payload, revision=record.revision + 1,
+                    updated_at=datetime.now(timezone.utc))
+        )
+        if result.rowcount == 1:
+            record_repository_event(
+                session, request, record.repository_id, "review_feedback_submitted", review_id,
+            )
+            await session.commit()
+            return {"review_id": review_id, "finding_id": req.finding_id,
+                    "outcome": req.outcome, "updated_at": saved["updated_at"]}
+        await session.rollback()
+
+    raise HTTPException(409, "Review feedback changed concurrently. Please retry.")
 
 
 @router.post("/tests/generate")

@@ -14,7 +14,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { api } from '../services/api';
-import { ReviewResponse, ReviewFinding, VerificationRunSummary } from '../types';
+import { ReviewResponse, ReviewFinding, ReviewFeedbackOutcome, VerificationRunSummary } from '../types';
 
 const SAMPLE_REVIEW_DIFF = `--- a/backend/app/auth/tokens.py
 +++ b/backend/app/auth/tokens.py
@@ -43,6 +43,8 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
   const [importedPullRequest, setImportedPullRequest] = useState<number | null>(null);
   const [verificationRuns, setVerificationRuns] = useState<VerificationRunSummary[]>([]);
   const [verificationRunId, setVerificationRunId] = useState('');
+  const [feedbackByFinding, setFeedbackByFinding] = useState<Record<string, ReviewFeedbackOutcome>>({});
+  const [savingFeedback, setSavingFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -88,10 +90,25 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
         mode === 'source' ? sourceFile : undefined, mode === 'diff' ? importedPullRequest ?? undefined : undefined,
         mode === 'diff' ? verificationRunId || undefined : undefined);
       setReview(res);
+      setFeedbackByFinding({});
     } catch (err: any) {
       setError(err.message || 'Code review process failed');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const submitFindingFeedback = async (findingId: string, outcome: ReviewFeedbackOutcome) => {
+    if (!review || !selectedRepoId || !findingId) return;
+    setSavingFeedback(findingId);
+    setError(null);
+    try {
+      await api.reviews.submitFeedback(review.id, findingId, outcome);
+      setFeedbackByFinding(current => ({ ...current, [findingId]: outcome }));
+    } catch (err: any) {
+      setError(err.message || 'Could not save review feedback.');
+    } finally {
+      setSavingFeedback(null);
     }
   };
 
@@ -348,6 +365,24 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
                           </div>
                         </div>
                       )}
+                      {selectedRepoId && finding.id && <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="rm-muted mr-1">Was this finding useful?</span>
+                        {([
+                          ['useful', 'Useful'],
+                          ['incorrect', 'Incorrect'],
+                          ['needs_context', 'Needs context'],
+                        ] as const).map(([outcome, label]) => <button
+                          key={outcome}
+                          type="button"
+                          aria-pressed={feedbackByFinding[finding.id] === outcome}
+                          disabled={savingFeedback === finding.id}
+                          onClick={() => submitFindingFeedback(finding.id, outcome)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${feedbackByFinding[finding.id] === outcome
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-workspace-success dark:bg-workspace-surface dark:text-workspace-success'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400 dark:border-workspace-line dark:bg-workspace-surface dark:text-workspace-secondary'}`}
+                        >{label}</button>)}
+                        {feedbackByFinding[finding.id] && <span className="text-[11px] text-emerald-700 dark:text-workspace-success" role="status">Feedback saved</span>}
+                      </div>}
                     </div>
                   ))
                 )}

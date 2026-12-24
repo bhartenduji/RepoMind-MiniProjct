@@ -285,6 +285,7 @@ async def _repository_id_for_resource(
         "workflow_id": WorkflowModel,
         "proposal_id": WorkspaceResult,
         "run_id": WorkspaceResult,
+        "review_id": WorkspaceResult,
     }
     record = await session.get(models[key], value)
     return getattr(record, "repository_id", None) if record else None
@@ -303,7 +304,7 @@ async def _enforce_repository_scope(
 ) -> None:
     repository_ids: set[str] = set()
     direct_keys = {"repository_id", "repo_id"}
-    resource_keys = {"analysis_id", "job_id", "workflow_id", "proposal_id", "run_id"}
+    resource_keys = {"analysis_id", "job_id", "workflow_id", "proposal_id", "run_id", "review_id"}
 
     for key, value in request.path_params.items():
         if not isinstance(value, str):
