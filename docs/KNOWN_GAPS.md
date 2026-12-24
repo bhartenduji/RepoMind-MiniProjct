@@ -1,12 +1,12 @@
 # RepoMind — current gaps
 
-**Updated:** 2026-12-22. This document distinguishes implemented capabilities from release gates. See [PRODUCT_EXECUTION_STATUS.md](PRODUCT_EXECUTION_STATUS.md) for the GitHub main and Azure deployment gap.
+**Updated:** 2026-12-24. This document distinguishes implemented capabilities from release gates. See [PRODUCT_EXECUTION_STATUS.md](PRODUCT_EXECUTION_STATUS.md) for deployment evidence.
 
 ## Runtime and deployment
 
 - The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
-- The backend's default database is SQLite. A daily, 14-day local SQLite backup timer and integrity check are now in GitHub main, but the timer still needs installation and confirmation on Azure. An off-site copy, full volume backup, and disposable-environment restore drill remain necessary before production use.
-- Azure Run Command output confirmed `d4c010d` with database, Neo4j, Docker Sandbox, and FAISS available. Earlier GitHub login, demo-repository browsing, topology graph, and one-page PDF export checks passed. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. Private-repository access and later releases still need live checks.
+- The backend's default database is SQLite. The daily, 14-day local SQLite backup timer and integrity check are installed on Azure; the first scheduled-service snapshot succeeded and the timer is active. An off-site copy, full volume backup, and disposable-environment restore drill remain necessary before production use.
+- Azure Run Command output confirmed `585e5a4` with database, Neo4j, Docker Sandbox, and FAISS available, and the public health endpoint independently returned HTTP 200. Earlier GitHub login, demo-repository browsing, topology graph, and one-page PDF export checks passed. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. Authenticated PR review and private-repository isolation still need live checks on this release.
 - The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
 ## Security and operations

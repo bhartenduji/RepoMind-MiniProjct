@@ -30,6 +30,7 @@
 - The large repository topology now supports a relationship type filter. Primary Flows selects strongest incoming and outgoing links instead of duplicating All Connections, and cycle rings require a directed import/call/dependency cycle instead of a module name heuristic.
 - Repository authorization now recognizes vendor `+json` request bodies as JSON before dispatching an action. Regression checks cover private repository reads and repository-aware analysis, workflow, review, test generation, and verification writes; an unrelated account receives a generic not-found response.
 - Repository graph traversal and hybrid retrieval now reject nodes whose repository identity differs from the requested repository, including direct node lookup and expansion from vector hits. A cross-repository edge fixture verifies that private source does not appear in graph, vector, or hybrid evidence.
+- Code Review can now import the selected GitHub repository's pull request diff by number, using the same permission-checked endpoint as Patch Intelligence.
 
 ## Deployment status (2026-12-23)
 
@@ -40,6 +41,8 @@ The backend was then rebuilt from GitHub main `c7eadcd` with repository lifecycl
 The frontend was rebuilt from `dfb3f74`. On the live People & Permissions page, selecting the owner-controlled RepoMind repository showed the new Repository activity section and the expected empty-state message. The frontend production build passed locally before deployment.
 
 The Azure Run Command output supplied on 2026-12-23 confirmed release `d4c010d`, including a pre-release database snapshot, healthy production status, and database, Neo4j, Docker Sandbox, and FAISS all available. The release script reported zero encrypted and zero legacy repository tokens. This confirms the encrypted-token and HTML report code was deployed, but no live private-token migration or browser report security check has been completed. GitHub main has since advanced beyond that revision; later architecture export and backup timer changes still need deployment and live verification.
+
+On 2026-12-24, Azure Run Command deployed `585e5a4` from GitHub main. Its release check reported healthy production status with database, Neo4j, Docker Sandbox, and FAISS available, and zero legacy repository tokens. An independent public health request returned HTTP 200 with the same service set. The daily SQLite backup timer was installed, its first snapshot completed, and the timer reported active. The service runs a root-owned installed copy of the script because the VM's `azureuser` has no access to the Docker socket or root-owned backup directory. The live public landing page loaded. Authenticated PR review and private repository isolation have not yet been checked on this release.
 
 ## Next product gates
 
