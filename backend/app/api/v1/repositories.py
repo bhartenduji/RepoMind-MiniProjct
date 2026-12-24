@@ -461,16 +461,6 @@ async def get_repository_architecture(
     graph_store = await knowledge_svc.get_graph_store()
     subgraph = await graph_store.query_subgraph(repository_id, max_depth=5)
 
-    # If graph is empty but repo has files in DB, build graph on-demand
-    if not subgraph.nodes:
-        from app.knowledge.index_builder import IndexBuilder
-        builder = IndexBuilder(knowledge_svc)
-        try:
-            await builder.build_for_repository(repository_id, session=session)
-            subgraph = await graph_store.query_subgraph(repository_id, max_depth=5)
-        except Exception as e:
-            logger.warning(f"Could not build architecture graph on demand: {e}")
-
     nodes = [
         ArchitectureNode(
             id=n.id,
@@ -514,6 +504,9 @@ async def get_repository_architecture(
 
     return RepositoryArchitectureResponse(
         repository_id=repository_id,
+        graph_state=("ready" if subgraph.nodes else
+                     "indexing" if repo.status == RepositoryStatus.INDEXING.value else
+                     "reindex_required" if repo.file_count else "empty"),
         indexed_commit=repo.last_indexed_commit,
         index_status=repo.status,
         index_job_id=completed_index.id if completed_index else None,

@@ -21,6 +21,8 @@ Other intelligence metric families still need versioned definitions and snapshot
 
 Version: `repository_architecture_v1`. The architecture response and JSON export include this version, the indexed commit and status, the latest completed indexing job ID and completion time when available, and the graph query depth limit (currently 5).
 
+The architecture response also includes `graph_state`: `ready` when graph nodes are returned, `indexing` when the repository is currently indexing and no graph nodes are available, `reindex_required` when indexed file records exist but the graph snapshot is missing, and `empty` when no graph nodes or indexed files are recorded. An empty graph is not treated as a successful architecture extraction. The Architecture page starts a re-index only after an explicit user action.
+
 | Metric | Definition | Unit |
 | --- | --- | --- |
 | `total_nodes` | Nodes returned by the repository graph query for this indexed repository snapshot | Graph nodes |

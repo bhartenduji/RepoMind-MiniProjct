@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.db.engine import get_session_factory
 from app.db.models import FileModel, JobModel, RepositoryModel, SymbolModel
 from app.schemas.repository import RepositoryStatus
+from app.knowledge.graph.interface import GraphQueryResult
 
 
 @pytest.mark.asyncio
@@ -50,6 +51,39 @@ async def test_summary_defines_counts_and_identifies_index_snapshot(client):
         assert summary["metric_version"] == "repository_summary_v1"
         assert summary["metric_definitions"]["parse_errors"]["denominator"] == "file_count"
         assert "failed before a record" in summary["metric_definitions"]["parse_errors"]["definition"]
+
+
+@pytest.mark.asyncio
+async def test_architecture_read_does_not_start_a_full_rebuild_when_graph_is_missing(client, monkeypatch):
+    created = await client.post("/api/v1/repositories", json={
+        "name": "graph-rebuild-fixture", "source": "git_url",
+        "url": "https://github.com/example/graph-rebuild-fixture",
+    })
+    assert created.status_code == 201
+    repository_id = created.json()["id"]
+    async with get_session_factory()() as session:
+        repo = await session.get(RepositoryModel, repository_id)
+        repo.status = RepositoryStatus.INDEXED.value
+        repo.file_count = 27
+        repo.last_indexed_commit = "b" * 40
+        await session.commit()
+
+    class EmptyGraph:
+        async def query_subgraph(self, root_id, max_depth=2):
+            assert root_id == repository_id
+            return GraphQueryResult()
+
+    class KnowledgeService:
+        async def get_graph_store(self):
+            return EmptyGraph()
+
+    monkeypatch.setattr("app.api.v1.repositories.get_knowledge_service", lambda: KnowledgeService())
+    response = await client.get(f"/api/v1/repositories/{repository_id}/architecture")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["graph_state"] == "reindex_required"
+    assert payload["nodes"] == []
+    assert payload["statistics"]["total_nodes"] == 0
 
 
 @pytest.mark.asyncio

@@ -156,6 +156,7 @@ class ArchitectureStatistics(BaseModel):
 
 class RepositoryArchitectureResponse(BaseModel):
     repository_id: str
+    graph_state: str = "ready"
     indexed_commit: Optional[str] = None
     index_status: str = "registered"
     index_job_id: Optional[str] = None

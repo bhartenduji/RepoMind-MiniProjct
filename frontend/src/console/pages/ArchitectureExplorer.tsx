@@ -86,6 +86,9 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
   const [error, setError] = useState<string | null>(null);
   const [exportingGraph, setExportingGraph] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [reindexingGraph, setReindexingGraph] = useState(false);
+  const [reindexJobId, setReindexJobId] = useState<string | null>(null);
+  const [reindexMessage, setReindexMessage] = useState<string | null>(null);
 
   // Active Architecture Level Tab (Defaults to Full Repository Topology Graph)
   const [activeTab, setActiveTab] = useState<ArchitectureTab>('full_graph');
@@ -156,6 +159,58 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
     loadData(selectedRepoId, activeTab);
     return () => { requestId.current++; };
   }, [selectedRepoId, activeTab]);
+
+  useEffect(() => {
+    if (!reindexJobId || !selectedRepoId) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const status = await api.repositories.status(selectedRepoId);
+        if (cancelled) return;
+        const latest = status.latest_index_job;
+        if (latest?.id === reindexJobId && latest.status === 'completed') {
+          setReindexJobId(null);
+          setReindexMessage('Indexing completed. Refreshing the architecture graph…');
+          await loadData(selectedRepoId, 'full_graph', true);
+          setReindexMessage(null);
+          return;
+        }
+        if (latest?.id === reindexJobId && ['failed', 'cancelled'].includes(latest.status || '')) {
+          setReindexJobId(null);
+          setReindexMessage(latest.error || 'Indexing did not complete. Check Repository Explorer for details.');
+          return;
+        }
+      } catch (cause) {
+        if (!cancelled) setReindexMessage(cause instanceof Error ? cause.message : 'Could not check indexing progress.');
+      }
+      if (!cancelled) timer = window.setTimeout(poll, 3000);
+    };
+    timer = window.setTimeout(poll, 1500);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [reindexJobId, selectedRepoId]);
+
+  const syncArchitecture = async () => {
+    if (!selectedRepoId || loading || reindexingGraph) return;
+    setReindexMessage(null);
+    if (archData?.graph_state === 'reindex_required') {
+      setReindexingGraph(true);
+      try {
+        const job = await api.repositories.index(selectedRepoId);
+        setReindexJobId(job.job_id);
+        setReindexMessage(`Repository re-index started (${job.job_id.slice(0, 8)}). The graph will refresh when indexing finishes.`);
+      } catch (cause) {
+        setReindexMessage(cause instanceof Error ? cause.message : 'Could not start repository indexing.');
+      } finally {
+        setReindexingGraph(false);
+      }
+      return;
+    }
+    await loadData(selectedRepoId, activeTab, true);
+  };
 
   const toggleExpand = (nodeId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -339,16 +394,19 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
             </div>
           )}
           <button
-            onClick={() => selectedRepoId && loadData(selectedRepoId, activeTab, true)}
-            disabled={loading}
+            onClick={syncArchitecture}
+            disabled={loading || reindexingGraph || reindexJobId !== null}
             className="btn-secondary !py-1.5 !px-3.5 text-xs font-mono"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--teal)]' : ''}`} />
-            <span>Sync Architecture</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading || reindexingGraph || reindexJobId ? 'animate-spin text-[var(--teal)]' : ''}`} />
+            <span>{reindexingGraph || reindexJobId ? 'Re-indexing Repository…' : archData?.graph_state === 'reindex_required' ? 'Re-index Repository' : 'Sync Architecture'}</span>
           </button>
         </div>
       </div>
       {exportError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{exportError}</p>}
+      {reindexMessage && <p role="status" className="text-xs rm-muted">{reindexMessage}</p>}
+      {archData?.graph_state === 'indexing' && !reindexMessage && <p role="status" className="text-xs rm-muted">Repository indexing is in progress. Refresh Architecture after it finishes.</p>}
+      {archData?.graph_state === 'reindex_required' && activeTab === 'full_graph' && !reindexJobId && <p role="status" className="text-xs rm-muted">This repository has indexed files, but its graph snapshot is missing. Re-index the repository to rebuild it.</p>}
 
       {archData && activeTab === 'full_graph' && <div className="rm-panel rounded-xl border border-[var(--line)] px-4 py-3 text-xs rm-muted">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

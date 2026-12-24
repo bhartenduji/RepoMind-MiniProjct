@@ -154,6 +154,7 @@ export interface ArchitectureStatistics {
 
 export interface RepositoryArchitectureResponse {
   repository_id: string;
+  graph_state?: 'ready' | 'indexing' | 'reindex_required' | 'empty' | string;
   indexed_commit?: string | null;
   index_status?: string;
   index_job_id?: string | null;
