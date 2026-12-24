@@ -18,3 +18,7 @@ and tune/scale the deployment until an agreed p95 target is met.
 
 This evidence does not qualify indexing, graph rendering, report generation, or Docker
 verification capacity; those require separate scenario-specific load tests.
+
+## Readiness probe coalescing
+
+GitHub `main` now shares Neo4j, Docker runner, and FAISS readiness results for two seconds across concurrent health and capabilities requests. The database probe still runs for each health request, and each response receives a fresh timestamp. A local concurrency regression test verifies that 12 simultaneous requests invoke each shared service probe once. This is a contention reduction, not a measured hosted latency improvement; repeat the Azure smoke test after deployment before claiming an improvement.

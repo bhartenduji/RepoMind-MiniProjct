@@ -34,6 +34,9 @@ class GraphReadinessTests(unittest.IsolatedAsyncioTestCase):
         app = create_app()
         app.dependency_overrides[get_session] = session_override
         with (
+            patch.object(health, "_service_status_cache", None),
+            patch.object(health, "_service_status_cache_key", None),
+            patch.object(health, "_service_status_checked_at", 0.0),
             patch.object(health, "check_database", new=delayed),
             patch.object(health, "check_neo4j", new=delayed),
             patch.object(health, "check_sandbox", new=delayed),
@@ -43,6 +46,38 @@ class GraphReadinessTests(unittest.IsolatedAsyncioTestCase):
                 response = await client.get("/api/v1/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(peak, 4)
+
+    async def test_concurrent_readiness_requests_share_expensive_service_probes(self):
+        calls = {"neo4j": 0, "sandbox": 0, "faiss": 0}
+
+        async def probe(name):
+            calls[name] += 1
+            await asyncio.sleep(0.02)
+            return ServiceStatus.AVAILABLE
+
+        async def check_neo4j(_):
+            return await probe("neo4j")
+
+        async def check_sandbox(_):
+            return await probe("sandbox")
+
+        async def check_faiss():
+            return await probe("faiss")
+
+        settings = Settings(neo4j_uri="bolt://localhost:7687", docker_sandbox_enabled=True)
+        with (
+            patch.object(health, "_service_status_cache", None),
+            patch.object(health, "_service_status_cache_key", None),
+            patch.object(health, "_service_status_checked_at", 0.0),
+            patch.object(health, "check_neo4j", new=check_neo4j),
+            patch.object(health, "check_sandbox", new=check_sandbox),
+            patch.object(health, "check_faiss", new=check_faiss),
+        ):
+            snapshots = await asyncio.gather(*[
+                health.service_status_snapshot(settings) for _ in range(12)
+            ])
+        self.assertEqual(calls, {"neo4j": 1, "sandbox": 1, "faiss": 1})
+        self.assertTrue(all(item == snapshots[0] for item in snapshots))
 
     async def test_neo4j_probe_completes_while_embeddings_are_loading(self):
         settings = Settings(neo4j_uri="bolt://localhost:7687")

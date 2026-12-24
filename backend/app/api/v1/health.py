@@ -1,3 +1,6 @@
+import asyncio
+import time
+from weakref import WeakKeyDictionary
 from asyncio import gather, to_thread
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +18,24 @@ from app.models.readiness import get_model_capabilities
 from app.models.llm import get_llm_configuration
 
 router = APIRouter(tags=["health"])
+
+# Coalesce readiness checks during short request bursts. Docker runner and Neo4j
+# probes are more expensive than the database liveness query, so keep their
+# results for only two seconds and preserve a fresh response timestamp per call.
+_SERVICE_STATUS_CACHE_SECONDS = 2.0
+_service_status_cache: tuple[ServiceStatus, ServiceStatus, ServiceStatus] | None = None
+_service_status_cache_key: tuple[str, bool, str, str] | None = None
+_service_status_checked_at = 0.0
+_service_status_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
+
+
+def _status_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _service_status_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _service_status_locks[loop] = lock
+    return lock
 
 
 async def check_database(session: AsyncSession) -> ServiceStatus:
@@ -54,15 +75,35 @@ async def check_faiss() -> ServiceStatus:
         return ServiceStatus.UNAVAILABLE
 
 
+async def service_status_snapshot(settings: Settings) -> tuple[ServiceStatus, ServiceStatus, ServiceStatus]:
+    """Return short-lived shared Neo4j, sandbox, and FAISS readiness results."""
+    global _service_status_cache, _service_status_cache_key, _service_status_checked_at
+    key = (settings.neo4j_uri or "", settings.docker_sandbox_enabled,
+           settings.sandbox_runner_socket or "", settings.sandbox_health_socket or "")
+    now = time.monotonic()
+    if (_service_status_cache is not None and _service_status_cache_key == key
+            and now - _service_status_checked_at < _SERVICE_STATUS_CACHE_SECONDS):
+        return _service_status_cache
+
+    async with _status_lock():
+        now = time.monotonic()
+        if (_service_status_cache is not None and _service_status_cache_key == key
+                and now - _service_status_checked_at < _SERVICE_STATUS_CACHE_SECONDS):
+            return _service_status_cache
+        statuses = await gather(
+            check_neo4j(settings), check_sandbox(settings), check_faiss(),
+        )
+        _service_status_cache = (statuses[0], statuses[1], statuses[2])
+        _service_status_cache_key = key
+        _service_status_checked_at = time.monotonic()
+        return _service_status_cache
+
+
 @router.get("/health", response_model=HealthResponse)
 async def health_check(session: AsyncSession = Depends(get_session)):
     settings = get_settings()
-    db_status, neo4j_status, docker_status, faiss_status = await gather(
-        check_database(session),
-        check_neo4j(settings),
-        check_sandbox(settings),
-        check_faiss(),
-    )
+    db_status, services = await gather(check_database(session), service_status_snapshot(settings))
+    neo4j_status, docker_status, faiss_status = services
     
     overall = "healthy"
     if db_status == ServiceStatus.UNAVAILABLE:
@@ -89,8 +130,8 @@ async def get_capabilities():
     settings = get_settings()
     llm = get_llm_configuration(settings)
     
-    models, neo4j_status, sandbox_status, faiss_status = await gather(
-        get_model_capabilities(), check_neo4j(settings), check_sandbox(settings), check_faiss()
+    models, (neo4j_status, sandbox_status, faiss_status) = await gather(
+        get_model_capabilities(), service_status_snapshot(settings),
     )
     
     agents = [
