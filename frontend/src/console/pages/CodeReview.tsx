@@ -38,9 +38,32 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
   const [error, setError] = useState<string | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
+  const [pullRequestNumber, setPullRequestNumber] = useState('');
+  const [importingPullRequest, setImportingPullRequest] = useState(false);
+  const [importedPullRequest, setImportedPullRequest] = useState<number | null>(null);
 
   const inputText = mode === 'source' ? sourceText : diffText;
   const canReview = Boolean(inputText.trim()) && (mode === 'diff' || Boolean(sourceFile && selectedRepoId));
+
+  const handleImportPullRequest = async () => {
+    const number = Number(pullRequestNumber);
+    if (!selectedRepoId || !Number.isSafeInteger(number) || number < 1) {
+      setError('Select a GitHub repository and enter a valid pull request number.');
+      return;
+    }
+    setImportingPullRequest(true);
+    setError(null);
+    try {
+      const response = await api.repositories.pullRequestDiff(selectedRepoId, number);
+      setDiffText(response.diff);
+      setImportedPullRequest(number);
+      setReview(null);
+    } catch (err: any) {
+      setError(err.message || 'Could not import the pull request diff.');
+    } finally {
+      setImportingPullRequest(false);
+    }
+  };
 
   const handleReview = async () => {
     if (!canReview) return;
@@ -83,8 +106,8 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
           <button className={mode === 'diff' ? 'btn-primary' : 'btn-secondary'} aria-pressed={mode === 'diff'}
             disabled={loading} onClick={() => { setMode('diff'); setReview(null); setError(null); }}>Git changes</button>
         </div>
-        <RepositorySource repositoryId={selectedRepoId} kind={mode} disabled={loading}
-          onLoad={data => { setSourceFile(data.file); setSourceText(data.content); setDiffText(data.diff); setReview(null); setError(null); }} />
+        <RepositorySource repositoryId={selectedRepoId} kind={mode} disabled={loading || importingPullRequest}
+          onLoad={data => { setSourceFile(data.file); setSourceText(data.content); setDiffText(data.diff); setImportedPullRequest(null); setReview(null); setError(null); }} />
       </div>
       {/* Title */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-workspace-line">
@@ -101,6 +124,7 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
         {mode === 'diff' && <button
           onClick={() => {
             setDiffText(SAMPLE_REVIEW_DIFF);
+            setImportedPullRequest(null);
             setReview(null);
             setError(null);
           }}
@@ -114,6 +138,17 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Left Column: Diff Input */}
         <div className="vercel-card p-6 flex flex-col space-y-4">
+          {mode === 'diff' && <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="review-pr-number" className="text-xs font-semibold text-slate-700 dark:text-workspace-secondary">GitHub PR #</label>
+            <input id="review-pr-number" type="number" min="1" step="1" value={pullRequestNumber}
+              onChange={event => setPullRequestNumber(event.target.value)} placeholder="Number"
+              className="w-28 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-workspace-line dark:bg-workspace-raised dark:text-workspace-ink" />
+            <button type="button" onClick={handleImportPullRequest} disabled={!selectedRepoId || importingPullRequest || loading}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-50 dark:border-workspace-line dark:text-workspace-ink">
+              {importingPullRequest ? 'Importing...' : 'Import PR diff'}
+            </button>
+            {importedPullRequest !== null && <span className="text-xs rm-muted">Imported PR #{importedPullRequest}</span>}
+          </div>}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-workspace-line">
             <span className="text-xs font-semibold text-slate-800 dark:text-workspace-ink uppercase tracking-wider">
               {mode === 'source' ? (sourceFile || 'Source preview') : 'Proposed diff'}
@@ -128,7 +163,7 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
             aria-label={mode === 'source' ? 'Selected file source' : 'Proposed Git diff'}
             value={inputText}
             readOnly={mode === 'source'}
-            onChange={(e) => setDiffText(e.target.value)}
+            onChange={(e) => { setDiffText(e.target.value); setImportedPullRequest(null); setReview(null); }}
             placeholder={mode === 'source' ? 'Select a repository file to load its source.' : 'Select Git changes or paste a unified diff.'}
             className="w-full bg-slate-50 dark:bg-workspace-raised border border-slate-200 dark:border-workspace-line rounded-xl p-3 font-mono text-xs text-slate-900 dark:text-workspace-ink focus:outline-none focus:ring-2 focus:ring-slate-400 leading-relaxed resize-none flex-1"
           />
