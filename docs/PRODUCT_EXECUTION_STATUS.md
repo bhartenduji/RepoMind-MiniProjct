@@ -37,6 +37,7 @@
 - Code Review attaches graph-based impact analysis for repository diffs and lets reviewers select recent verification runs from that repository. The API checks the selected run's repository and record type, and findings reference the impact analysis and verification run. The verification picker excludes logs and source output from its summary API.
 - Repository-scoped code review findings now have stable IDs and can receive structured `useful`, `incorrect`, or `needs_context` feedback. Feedback writes require edit access to the repository, update one vote per reviewer and finding, and create an actor-stamped audit event. Persisted review feedback contains only the finding ID, file/line, severity, category, rule ID, and vote metadata; it does not retain the submitted diff, source text, suggestions, or diagnostics. This captures reviewer signals but does not yet calculate a false-positive rate or claim model quality.
 - The Architecture API and JSON export now return a versioned graph metric dictionary, depth limit, indexed revision, index status, and latest completed index job/time. The Architecture page exposes this snapshot and count scope to users; repository summary and architecture metric definitions are documented in [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md).
+- Repository reports now expose `repository_report_v1` metric definitions in JSON and Markdown, with a collapsible definitions panel in the Reports page. The brief one-page PDF carries the metric version and points readers to the full workspace methodology. Definitions clarify file-count ratios, parser coverage, static route/schema extraction, and the rule-based structural score.
 
 ## Deployment status (2026-12-23)
 
@@ -59,7 +60,7 @@ GitHub `main` advanced to `5fc38b4` with privacy-safe review feedback capture. T
 ## Next product gates
 
 1. Guided repository onboarding: add GitHub App installation for private repositories without personal access tokens. Common Git clone failures now give specific recovery actions; other indexing failures still need deeper diagnosis.
-2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance and code review finding provenance are implemented; other finding and metric families remain.
+2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Repository inventory, architecture, report metrics, and code review finding provenance are versioned; other finding families and evidence links remain.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: connect imported PR findings to impacted code and verification evidence (implemented); aggregate reviewer feedback into a quality view and measure false positives on a reviewed evaluation set (pending).
 5. Team readiness: extend audit coverage to remaining sensitive actions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.

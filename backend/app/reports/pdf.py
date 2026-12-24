@@ -48,6 +48,7 @@ def render_report_pdf(report: "ComprehensiveRepositoryReport") -> bytes:
     paragraph("Report generated: " + report.generated_at, 9)
     paragraph("Index status: " + report.index_status + "  |  Indexed commit: " + (report.indexed_commit or "unavailable"), 9)
     paragraph("Index completed: " + (report.indexed_at or "unavailable"), 9)
+    paragraph("Metric definitions: " + report.metric_version + "  |  See workspace report for full definitions.", 8)
     paragraph(summary.project_purpose, limit=210)
 
     heading("Repository at a glance")
@@ -55,6 +56,8 @@ def render_report_pdf(report: "ComprehensiveRepositoryReport") -> bytes:
               f"{summary.total_lines:,} indexed lines    |    {report.inventory.test_files_count:,} test files")
     paragraph("Primary language: " + summary.primary_language, limit=85)
     paragraph("Architecture: " + summary.architecture_style, limit=110)
+    paragraph("Structural heuristic: " + (f"{summary.overall_health_score}/100" if summary.overall_health_score is not None else "unavailable")
+              + "  |  Not model accuracy or a security rating.", 8, limit=120)
     git = report.git_analytics
     paragraph(f"Git history: {git.total_commits:,} commits, {git.total_contributors:,} contributors"
               if git.is_git_repo else "Git history unavailable for this snapshot.")

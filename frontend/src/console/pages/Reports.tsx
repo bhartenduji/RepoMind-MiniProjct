@@ -252,7 +252,7 @@ export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }
                   </div>
 
                   <div className="vercel-card p-4">
-                    <span className="text-[10px] uppercase font-semibold rm-muted block">Source Files</span>
+                    <span className="text-[10px] uppercase font-semibold rm-muted block">Indexed Files</span>
                     <div className="text-2xl font-bold text-slate-900 dark:text-workspace-ink mt-1">
                       {report.executive_summary.total_files}
                     </div>
@@ -340,6 +340,18 @@ export const Reports: React.FC<{ selectedRepoId: string }> = ({ selectedRepoId }
                     </div>
                   </div>
                 </div>
+
+                <details className="vercel-card p-6 group">
+                  <summary className="cursor-pointer list-none text-sm font-bold text-slate-900 dark:text-workspace-ink">
+                    Metric definitions and scope <span className="ml-2 font-mono text-[11px] rm-muted">{report.metric_version}</span>
+                  </summary>
+                  <dl className="mt-4 grid gap-3 text-xs">
+                    {Object.entries(report.metric_definitions || {}).map(([name, metric]) => <div key={name} className="border-t border-slate-100 pt-3 dark:border-workspace-line">
+                      <dt className="font-semibold text-slate-800 dark:text-workspace-ink">{name.replace(/_/g, ' ')} <span className="font-mono font-normal rm-muted">({metric.unit})</span></dt>
+                      <dd className="mt-1 text-slate-600 dark:text-workspace-secondary">{metric.definition}{metric.denominator ? ` Denominator: ${metric.denominator}.` : ''}</dd>
+                    </div>)}
+                  </dl>
+                </details>
               </div>
             )}
 

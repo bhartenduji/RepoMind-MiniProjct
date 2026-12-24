@@ -537,6 +537,8 @@ export interface ComprehensiveRepositoryReport {
   repository_id: string;
   repository_name: string;
   generated_at: string;
+  metric_version: string;
+  metric_definitions: Record<string, { unit: string; definition: string; denominator: string | null }>;
   executive_summary: {
     repository_name: string;
     repository_id: string;

@@ -30,6 +30,7 @@ from app.reports.models import (
     RoadmapSection,
     LimitationsSection,
 )
+from app.core.metric_dictionary import REPORT_METRIC_VERSION, REPORT_METRICS
 
 logger = get_logger("reports.engine")
 
@@ -324,6 +325,8 @@ class ComprehensiveReportGenerator:
         return ComprehensiveRepositoryReport(
             repository_id=repo.id,
             repository_name=repo.name,
+            metric_version=REPORT_METRIC_VERSION,
+            metric_definitions=REPORT_METRICS,
             indexed_commit=repo.last_indexed_commit,
             index_status=repo.status,
             indexed_at=indexed_at,
@@ -364,7 +367,17 @@ class ComprehensiveReportGenerator:
         score = f"{s.overall_health_score}/100" if s.overall_health_score is not None else "unavailable"
         md.append(f"**Generated:** {report.generated_at} | **Repository ID:** `{report.repository_id}` | **Structural score (heuristic):** `{score}`")
         md.append("Structural score = 100 - 12 per detected dependency cycle - 8 per layer violation - 3 per hotspot, clamped to 0-100. It is not a model evaluation or security rating.")
+        md.append(f"**Report metric definitions:** `{report.metric_version}`")
         md.append(f"**Index status:** {report.index_status} | **Indexed commit:** `{report.indexed_commit or 'unavailable'}` | **Index completed:** {report.indexed_at or 'unavailable'}")
+        md.append("\n### Metric definitions and scope")
+        md.append("| Metric | Unit | Definition | Denominator |")
+        md.append("|---|---|---|---|")
+        for name, definition in report.metric_definitions.items():
+            md.append(
+                f"| `{name}` | {definition.get('unit') or 'not specified'} | "
+                f"{definition.get('definition') or 'not specified'} | "
+                f"{definition.get('denominator') or 'none'} |"
+            )
         md.append("\n---\n")
 
         # A. Executive Summary
@@ -372,7 +385,7 @@ class ComprehensiveReportGenerator:
         md.append(f"**Project Purpose:** {s.project_purpose}\n")
         md.append(f"- **Primary Language:** {s.primary_language}")
         md.append(f"- **Architecture Paradigm:** {s.architecture_style}")
-        md.append(f"- **Total Source Files:** {s.total_files} files ({s.total_lines:,} lines of code)")
+        md.append(f"- **Indexed Files:** {s.total_files} files ({s.total_lines:,} recorded lines)")
         md.append(f"- **Extracted Symbols:** {s.total_symbols:,} symbols across classes, functions, and interfaces")
         md.append(f"- **Git Revisions:** {s.total_commits} commits authored by {s.total_contributors} contributors")
         md.append("\n### Key Audit Findings")

@@ -1,7 +1,9 @@
 import pytest
 import tempfile
+from io import BytesIO
 from pathlib import Path
 from httpx import AsyncClient
+from pypdf import PdfReader
 
 from app.parsers.database_schema import DatabaseSchemaExtractor
 from app.parsers.api_routes import ApiRouteExtractor
@@ -151,6 +153,9 @@ class Item(Base):
         assert report_data["indexed_commit"] is None
         assert report_data["indexed_at"] is None
         assert report_data["generated_at"]
+        assert report_data["metric_version"] == "repository_report_v1"
+        assert report_data["metric_definitions"]["test_ratio"]["denominator"] == "source_files_count (minimum 1 for division)"
+        assert "not code coverage" in report_data["metric_definitions"]["test_ratio"]["definition"]
 
         # 2. Test Markdown export endpoint
         md_res = await client.get(f"/api/v1/repositories/{repo_id}/report/markdown")
@@ -159,7 +164,16 @@ class Item(Base):
         assert "## A. Executive Summary" in md_res.text
         assert "**Index status:** registered" in md_res.text
         assert "**Indexed commit:** `unavailable`" in md_res.text
+        assert "### Metric definitions and scope" in md_res.text
+        assert "`test_ratio`" in md_res.text
         assert "## F. Database Schemas & Entity-Relationship (ER) Diagram" in md_res.text
+
+        # 2b. The brief PDF remains one page and identifies the definition set.
+        pdf_res = await client.get(f"/api/v1/repositories/{repo_id}/report/pdf")
+        assert pdf_res.status_code == 200
+        pdf_reader = PdfReader(BytesIO(pdf_res.content))
+        assert len(pdf_reader.pages) == 1
+        assert "repository_report_v1" in (pdf_reader.pages[0].extract_text() or "")
 
         # 3. Test HTML export endpoint
         html_res = await client.get(f"/api/v1/repositories/{repo_id}/report/html")

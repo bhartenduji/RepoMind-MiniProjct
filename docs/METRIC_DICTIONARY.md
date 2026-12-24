@@ -15,7 +15,7 @@ These metrics cover database records for one repository. They describe the last 
 
 These denominators explain scope; the API returns counts, not percentages. Parse-error count does not include a file that failed before a file record was created. Language counts can sum to less than file count when a file has no detected language. Graph components, dependency connections, repository files, and AST symbols are different entities and are not expected to have equal totals.
 
-Report and intelligence metrics still need versioned definitions and snapshot identity before this dictionary covers the full product.
+Other intelligence metric families still need versioned definitions and snapshot identity before this dictionary covers the full product.
 
 ## Architecture graph metrics
 
@@ -29,6 +29,25 @@ Version: `repository_architecture_v1`. The architecture response and JSON export
 | `edge_counts_by_type` | `total_edges` grouped by relationship type | Relationships per type |
 
 These are counts in the graph query result, not a claim that every discovered file or relationship is present. The depth limit bounds the returned subgraph. An unavailable index job ID or completion time means there is no recorded completed indexing job for that repository in the current database.
+
+## Repository report metrics
+
+Version: `repository_report_v1`. The report JSON and Markdown include definitions; the Reports page exposes them in a collapsible panel. The brief PDF includes the definition version and keeps the full methodology in the workspace report.
+
+| Metric | Definition | Denominator / scope |
+| --- | --- | --- |
+| `total_files` | Stored file records, including non-source record types | None |
+| `source_files_count` | Records not classified as test, config, or docs, using the report's classification precedence | `total_files` |
+| `test_files_count` | Records classified by test file type or a path containing `test` | `total_files` |
+| `total_symbols` | Stored symbol records; extraction coverage depends on snapshot and parser support | `total_files` |
+| `total_lines` | Sum of stored line counts; missing/zero counts do not prove source completeness | `total_files` |
+| `test_ratio` | Test-file count divided by source-file count, times 100; not code coverage | `source_files_count` (minimum 1 for division) |
+| `symbols_per_file` | Stored symbol count divided by stored file count, rounded to one decimal | `total_files` (minimum 1 for division) |
+| `parse_errors_count` | Stored file records with a parse error; pre-record failures are excluded | `total_files` |
+| `structural_score` | 100 minus 12 per cycle, 8 per layer violation, and 3 per hotspot, clamped to 0–100 | Not model accuracy or a security rating |
+| `api_endpoint_count` | Route declarations extracted from checkout files readable when the report is generated | Static extraction scope; zero may also mean checkout content is unavailable |
+| `database_table_count` | Table/entity declarations extracted from readable checkout files | Inferred static definitions, not live database state |
+| `secret_like_config_key_count` | Configuration names classified as secret-like | Not confirmed credential values |
 
 ## Code review feedback
 

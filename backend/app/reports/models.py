@@ -124,6 +124,8 @@ class ComprehensiveRepositoryReport(BaseModel):
     repository_id: str
     repository_name: str
     generated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    metric_version: str = "repository_report_v1"
+    metric_definitions: dict[str, dict[str, Optional[str]]] = Field(default_factory=dict)
     indexed_commit: Optional[str] = None
     index_status: str = "unknown"
     indexed_at: Optional[str] = None
