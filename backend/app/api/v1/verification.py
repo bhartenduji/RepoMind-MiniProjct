@@ -1,10 +1,11 @@
 from asyncio import to_thread
 from pathlib import Path
 import subprocess
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.repository_audit import record_repository_event
 from app.db.engine import get_session
 from app.db.models import RepositoryModel, WorkspaceResult
 from app.sandbox.docker_sandbox import check_docker_engine
@@ -61,7 +62,8 @@ async def start_docker_daemon():
 
 
 @router.post("/run", response_model=VerificationRunResponse)
-async def run_verification(payload: VerificationRunRequest, session: AsyncSession = Depends(get_session)):
+async def run_verification(payload: VerificationRunRequest, request: Request,
+                           session: AsyncSession = Depends(get_session)):
     repo = await session.get(RepositoryModel, payload.repository_id)
     if not repo or repo.status == "removed":
         raise HTTPException(status_code=404, detail=f"Repository not found: {payload.repository_id}")
@@ -85,6 +87,8 @@ async def run_verification(payload: VerificationRunRequest, session: AsyncSessio
     session.add(WorkspaceResult(id=response.run_id, record_type="verification",
                                 repository_id=payload.repository_id,
                                 payload=response.model_dump(mode="json")))
+    record_repository_event(session, request, payload.repository_id,
+                            "verification_completed", response.run_id)
     await session.commit()
     return response
 

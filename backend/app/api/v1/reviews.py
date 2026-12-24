@@ -15,6 +15,7 @@ from app.agents.code_reviewer import CodeReviewerAgent
 from app.agents.test_generator import TestGeneratorAgent
 from app.agents.base import AgentContext
 from app.core.config import get_settings
+from app.core.repository_audit import record_repository_event
 
 router = APIRouter(tags=["reviews"])
 REVIEW_ENGINE_VERSION = "code_reviewer_rules_v1"
@@ -56,7 +57,8 @@ async def load_checkout_source(root: Path, file: str) -> str:
 
 
 @router.post("/reviews")
-async def submit_review(req: ReviewRequest, session: AsyncSession = Depends(get_session)):
+async def submit_review(req: ReviewRequest, request: Request,
+                        session: AsyncSession = Depends(get_session)):
     repo_path = None
     indexed_commit = None
     if req.repository_id:
@@ -95,8 +97,12 @@ async def submit_review(req: ReviewRequest, session: AsyncSession = Depends(get_
         }}
         for finding in result.findings
     ]
+    review_id = f"rev-{uuid.uuid4().hex[:8]}"
+    if req.repository_id:
+        record_repository_event(session, request, req.repository_id, "review_completed", review_id)
+        await session.commit()
     return {
-        "id": f"rev-{uuid.uuid4().hex[:8]}",
+        "id": review_id,
         "diff_text": req.diff_text,
         "file_path": req.file_path,
         "review_mode": review_mode,
@@ -115,7 +121,8 @@ async def submit_review(req: ReviewRequest, session: AsyncSession = Depends(get_
 
 
 @router.post("/tests/generate")
-async def generate_test(req: GenerateTestRequest, session: AsyncSession = Depends(get_session)):
+async def generate_test(req: GenerateTestRequest, request: Request,
+                        session: AsyncSession = Depends(get_session)):
     if not req.target_file.lower().endswith(".py"):
         raise HTTPException(422, "Test generation currently supports Python files")
     code_snippet = req.code_snippet
@@ -153,6 +160,10 @@ async def generate_test(req: GenerateTestRequest, session: AsyncSession = Depend
     result = await agent.execute(context)
     if result.status == "failed":
         raise HTTPException(422, "; ".join(result.errors))
+    if req.repository_id:
+        record_repository_event(session, request, req.repository_id, "tests_generated",
+                                str(len(result.data.get("generated_tests") or [])))
+        await session.commit()
     return {
         "coverage": result.data.get("coverage", {}),
         "test_path": result.data.get("primary_test_path"),
@@ -196,6 +207,7 @@ async def create_change_proposal(req: CreateProposalRequest, request: Request,
     payload = proposal.model_dump(mode="json")
     session.add(WorkspaceResult(id=proposal.proposal_id, record_type="proposal",
                                 repository_id=req.repository_id, payload=payload))
+    record_repository_event(session, request, req.repository_id, "proposal_created", proposal.proposal_id)
     await session.commit()
     return payload
 
@@ -262,6 +274,9 @@ async def _record_proposal_decision(proposal_id: str, req: ApprovalActionRequest
     if result.rowcount != 1:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Proposal changed while the decision was being saved")
+    record_repository_event(session, request, record.repository_id,
+                            "proposal_approved" if decision == "approve" else "proposal_rejected",
+                            proposal_id)
     await session.commit()
     return payload
 

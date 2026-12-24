@@ -7,11 +7,11 @@ from sqlalchemy import select, func, update
 from datetime import datetime, timezone
 from pathlib import Path
 import re
-import time
 import uuid
 
 from app.db.engine import get_session
 from app.db.auth_models import RepositoryAuditEvent
+from app.core.repository_audit import record_repository_event
 from app.db.models import RepositoryModel, JobModel, FileModel, SymbolModel, AnalysisModel, WorkflowModel, WorkspaceResult
 from app.schemas.repository import (
     RepositoryCreate, RepositoryResponse, RepositoryListResponse,
@@ -74,17 +74,6 @@ def _to_response(repo: RepositoryModel) -> RepositoryResponse:
     )
 
 
-def _record_repository_event(session: AsyncSession, request: Request, repository_id: str,
-                             action: str, detail: str | None = None) -> None:
-    """Record only safe metadata, never repository tokens or request bodies."""
-    actor_id = getattr(request.state, "auth_user_id", None)
-    if actor_id:
-        session.add(RepositoryAuditEvent(
-            id=str(uuid.uuid4()), repository_id=repository_id, actor_id=actor_id,
-            action=action, detail=detail, occurred_at=int(time.time()),
-        ))
-
-
 @router.post("", response_model=RepositoryResponse, status_code=201)
 async def create_repository(
     data: RepositoryCreate,
@@ -125,7 +114,7 @@ async def create_repository(
         status=RepositoryStatus.REGISTERED.value,
     )
     session.add(repo)
-    _record_repository_event(session, request, repo.id, "repository_created")
+    record_repository_event(session, request, repo.id, "repository_created")
     await session.commit()
     await session.refresh(repo)
     
@@ -165,7 +154,7 @@ async def update_repository(
 
     repo.updated_at = datetime.now(timezone.utc)
     changed_fields = sorted(data.model_fields_set)
-    _record_repository_event(session, request, repository_id, "repository_updated",
+    record_repository_event(session, request, repository_id, "repository_updated",
                              ",".join(changed_fields)[:255])
     await session.commit()
     await session.refresh(repo)
@@ -301,7 +290,7 @@ async def index_repository(
     job = JobModel(repository_id=repository_id, job_type="indexing",
                    status=StatusEnum.PENDING.value, progress=0.0)
     session.add(job)
-    _record_repository_event(session, request, repository_id, "index_requested", job.id)
+    record_repository_event(session, request, repository_id, "index_requested", job.id)
     await session.commit()
     await session.refresh(job)
     background_tasks.add_task(
@@ -631,7 +620,7 @@ async def delete_repository(
     
     repo.status = RepositoryStatus.REMOVED.value
     repo.updated_at = datetime.now(timezone.utc)
-    _record_repository_event(session, request, repository_id, "repository_removed")
+    record_repository_event(session, request, repository_id, "repository_removed")
     await session.commit()
     logger.info(f"Repository soft-deleted: {repository_id}")
 

@@ -31,6 +31,7 @@
 - Repository authorization now recognizes vendor `+json` request bodies as JSON before dispatching an action. Regression checks cover private repository reads and repository-aware analysis, workflow, review, test generation, and verification writes; an unrelated account receives a generic not-found response.
 - Repository graph traversal and hybrid retrieval now reject nodes whose repository identity differs from the requested repository, including direct node lookup and expansion from vector hits. A cross-repository edge fixture verifies that private source does not appear in graph, vector, or hybrid evidence.
 - Code Review can now import the selected GitHub repository's pull request diff by number, using the same permission-checked endpoint as Patch Intelligence.
+- Reviews, generated tests, verification runs, workflows, and proposal creation/decisions now add actor-stamped repository activity events. The events contain result IDs or counts, not source code, diffs, test commands, or credentials. Cancelling an already finished workflow preserves its final state; a queued cancelled workflow does not begin execution.
 
 ## Deployment status (2026-12-23)
 
@@ -50,6 +51,6 @@ On 2026-12-24, Azure Run Command deployed `585e5a4` from GitHub main. Its releas
 2. Evidence and provenance: attach commit, index snapshot, engine version, and source locations to every metric and finding. Report-level provenance and code review finding provenance are implemented; other finding and metric families remain.
 3. Architecture at scale: filters and focus views that preserve readable layouts for large graphs, with file-level evidence and stable exports.
 4. Pull request intelligence: connect imported PR findings to impacted code and verification evidence, and measure false positives.
-5. Team readiness: extend audit coverage beyond team access, proposal decisions, and repository lifecycle actions; review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
+5. Team readiness: extend audit coverage to remaining sensitive actions, review tenant isolation and secret handling, and run realistic load tests before wider organizational use.
 
 Integration of the team's high-end models is **deferred**. It requires an explicit go-ahead after the other product gates and will include versioned artifacts, compatibility checks, evaluations, and a safe rollback path.

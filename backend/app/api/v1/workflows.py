@@ -13,6 +13,7 @@ from app.schemas.workflow import (
 from app.schemas.common import StatusEnum
 from app.orchestration.workflow import WorkflowOrchestrator
 from app.core.logging import get_logger
+from app.core.repository_audit import record_repository_event
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 logger = get_logger("api.workflows")
@@ -22,6 +23,9 @@ async def _run_workflow_background(workflow_id: str, repository_id: str, user_re
     factory = get_session_factory()
     async with factory() as session:
         try:
+            workflow = await session.get(WorkflowModel, workflow_id)
+            if not workflow or workflow.status == StatusEnum.CANCELLED.value:
+                return
             from app.core.config import get_settings
             if get_settings().auth_required:
                 from app.api.v1.team_access import repository_permission
@@ -75,6 +79,8 @@ async def create_workflow(
         steps_executed=0,
     )
     session.add(wf)
+    record_repository_event(session, http_request, request.repository_id,
+                            "workflow_requested", workflow_id)
     await session.commit()
 
     background_tasks.add_task(
@@ -125,11 +131,18 @@ async def get_workflow(
 @router.post("/{workflow_id}/cancel")
 async def cancel_workflow(
     workflow_id: str,
+    request: Request,
     session: AsyncSession = Depends(get_session),
 ):
     cancelled = WorkflowOrchestrator.cancel_workflow(workflow_id)
     wf = await session.get(WorkflowModel, workflow_id)
-    if wf:
+    if wf and wf.status in {StatusEnum.PENDING.value, StatusEnum.RUNNING.value}:
         wf.status = StatusEnum.CANCELLED.value
         wf.updated_at = datetime.now(timezone.utc)
-    return {"success": True, "workflow_id": workflow_id, "cancelled": cancelled, "status": StatusEnum.CANCELLED.value}
+        record_repository_event(session, request, wf.repository_id,
+                                "workflow_cancelled", workflow_id)
+        await session.commit()
+        return {"success": True, "workflow_id": workflow_id, "cancelled": True,
+                "status": StatusEnum.CANCELLED.value}
+    return {"success": bool(wf), "workflow_id": workflow_id, "cancelled": cancelled,
+            "status": wf.status if wf else "not_found"}
