@@ -48,7 +48,7 @@ This guide details how to demonstrate RepoMind's current prototype and deploy it
 
 ### Redeploy the existing Azure VM
 
-The latest Azure application release confirmed by Run Command output is `585e5a4`. After signing into Azure,
+The latest Azure application release recorded in [PRODUCT_EXECUTION_STATUS.md](PRODUCT_EXECUTION_STATUS.md) is `76f785e`; GitHub `main` has since advanced through `8806e56`, and that code is not yet confirmed on the VM. After signing into Azure,
 run the command below through **VM → Run command → RunShellScript**. It pulls only
 fast-forward changes, makes a verified SQLite backup outside the app's data volume, rebuilds the backend and
 frontend, and prints the revision, health, service status, and encrypted-token counts.

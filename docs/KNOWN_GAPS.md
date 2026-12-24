@@ -4,9 +4,9 @@
 
 ## Runtime and deployment
 
-- The public Azure health endpoint currently reports the database, Neo4j, Docker Sandbox, and FAISS as available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
+- The last public Azure health check recorded in this work session returned HTTP 200 with the database, Neo4j, Docker Sandbox, and FAISS available. That proves service reachability at the time of the check, not load capacity or recovery after a failure.
 - The backend's default database is SQLite. The daily, 14-day local SQLite backup timer and integrity check are installed on Azure; the first scheduled-service snapshot succeeded and the timer is active. An off-site copy, full volume backup, and disposable-environment restore drill remain necessary before production use.
-- Azure Run Command output confirmed `585e5a4` with database, Neo4j, Docker Sandbox, and FAISS available, and the public health endpoint independently returned HTTP 200. Earlier GitHub login, demo-repository browsing, topology graph, and one-page PDF export checks passed. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. Authenticated PR review and private-repository isolation still need live checks on this release.
+- The latest Azure application revision with release evidence in [PRODUCT_EXECUTION_STATUS.md](PRODUCT_EXECUTION_STATUS.md) is `76f785e`. GitHub `main` now includes commits `0081c68` and `8806e56`, which have not been verified on Azure. Earlier GitHub login, demo-repository browsing, topology graph, and one-page PDF export checks passed. A fresh RepoMind index finished with 345 files, 3,106 symbols, and no parse errors; its 3,673-component topology rendered. The Level 1 and Level 2 Mermaid diagrams, symbol hierarchy, focused ER diagram, and API sequence diagram also rendered in the live workspace. Authenticated PR review and private-repository isolation still need live checks on the new release.
 - The Android package and browser workspace need separate release checks for login, repository access, and report behavior after each frontend or backend change.
 
 ## Security and operations
