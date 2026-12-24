@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { BugAnalysisResponse, BugCandidate } from '../types';
+import { AnalysisProvenanceCard } from '../components/AnalysisProvenanceCard';
 
 const SAMPLE_BUG_CODE = `def parse_user_payload(raw_data: str) -> dict:
     # Potential unhandled NoneType and JSONDecodeError
@@ -225,6 +226,7 @@ export const BugInvestigation: React.FC<{ selectedRepoId?: string }> = ({ select
             </div>
           ) : (
             <div className="space-y-4 text-xs overflow-y-auto max-h-[580px]">
+              <AnalysisProvenanceCard provenance={result.provenance} />
               {result.candidates.filter(c => severityFilter === 'ALL' || c.severity.toLowerCase() === severityFilter.toLowerCase()).length === 0 ? (
                 <div className="p-4 bg-emerald-50 dark:bg-workspace-surface border border-emerald-200 dark:border-workspace-line rounded-xl text-emerald-700 dark:text-workspace-success">
                   No {severityFilter !== 'ALL' ? severityFilter : ''} candidate root causes found for this filter.

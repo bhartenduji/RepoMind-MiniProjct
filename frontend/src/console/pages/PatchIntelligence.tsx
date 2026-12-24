@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { PatchAnalysisResponse } from '../types';
+import { AnalysisProvenanceCard } from '../components/AnalysisProvenanceCard';
 
 const SAMPLE_DIFF_BUG_FIX = `--- a/backend/app/knowledge/retriever.py
 +++ b/backend/app/knowledge/retriever.py
@@ -288,6 +289,8 @@ export const PatchIntelligence: React.FC<{ selectedRepoId?: string }> = ({ selec
                     </span>
                   </div>
                 </div>
+
+                <AnalysisProvenanceCard provenance={result.provenance} />
 
                 {probabilities && <div className="pt-2 border-t border-slate-100 dark:border-workspace-line space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium">

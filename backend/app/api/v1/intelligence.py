@@ -5,6 +5,9 @@ from app.db.engine import get_session
 from app.db.models import FileModel, SymbolModel
 from app.models.registry import get_model_registry
 from app.models.llm import explain
+from app.core.analysis_provenance import analysis_provenance
+from app.schemas.intelligence import AnalysisProvenance
+from app.db.models import RepositoryModel
 from app.schemas.intelligence import (
     PatchAnalysisRequest,
     PatchAnalysisResponse,
@@ -30,6 +33,8 @@ async def analyze_patch(request: PatchAnalysisRequest):
         raise HTTPException(status_code=500, detail={"error": "PatchAnalysisError", "errors": res.errors})
 
     result_data = res.result
+    features = result_data.get("features", {})
+    file_paths = features.get("file_paths", []) if isinstance(features, dict) else []
     return PatchAnalysisResponse(
         model_name=res.model_name,
         model_version=res.model_version,
@@ -40,9 +45,13 @@ async def analyze_patch(request: PatchAnalysisRequest):
         method=result_data.get("method", "heuristic"),
         probabilities=result_data.get("probabilities"),
         evaluation=result_data.get("evaluation"),
-        features=result_data.get("features", {}),
+        features=features,
         evidence=res.evidence,
         warnings=res.warnings,
+        provenance=AnalysisProvenance(
+            engine=res.model_name, engine_version=res.model_version,
+            source_scope="submitted_diff", source_locations=file_paths if isinstance(file_paths, list) else [],
+        ),
     )
 
 
@@ -93,6 +102,10 @@ async def analyze_bug(request: BugAnalysisRequest):
         recommended_verification=result_data.get("recommended_verification", []),
         llm_explanation=llm_explanation,
         evidence=res.evidence,
+        provenance=AnalysisProvenance(
+            engine=res.model_name, engine_version=res.model_version,
+            source_scope="user_supplied_snippet",
+        ),
     )
 
 
@@ -164,6 +177,13 @@ async def analyze_impact(request: ImpactAnalysisRequest, session: AsyncSession =
         affected_tests=result_data.get("affected_tests", []),
         impact_summary=result_data.get("impact_summary", ""),
         signals_used=result_data.get("signals_used", []),
+        provenance=await analysis_provenance(
+            session, engine=res.model_name, engine_version=res.model_version,
+            source_scope="repository_snapshot" if repo else "submitted_diff",
+            repository_id=request.repository_id if repo else None,
+            source_locations=[str(item.get("path")) for item in result_data.get("changed_files", [])
+                              if isinstance(item, dict) and item.get("path")],
+        ),
     )
 
 
@@ -236,6 +256,7 @@ async def analyze_architecture(
         raise HTTPException(status_code=500, detail={"error": "ArchitectureAnalysisError", "errors": res.errors})
 
     result_data = res.result
+    repo = await session.get(RepositoryModel, request.repository_id)
     return ArchitectureAnalysisResponse(
         model_name=res.model_name,
         model_version=res.model_version,
@@ -250,6 +271,13 @@ async def analyze_architecture(
         levels=result_data.get("levels", []),
         recommendations=result_data.get("recommendations", []),
         overall_health_score=result_data.get("overall_health_score"),
+        provenance=await analysis_provenance(
+            session, engine=res.model_name, engine_version=res.model_version,
+            source_scope="repository_snapshot" if repo else "repository_unavailable",
+            repository_id=request.repository_id if repo else None,
+            source_locations=[str(item.get("path")) for item in result_data.get("hotspots", [])
+                              if isinstance(item, dict) and item.get("path")],
+        ),
     )
 
 
@@ -260,6 +288,8 @@ async def analyze_risk(request: RiskAnalysisRequest, session: AsyncSession = Dep
     complexity_score = request.complexity_score
     bug_history_score = request.bug_history_score
     repo_path = None
+    repo = None
+    risk_source_paths: list[str] = []
     if request.repository_id:
         from app.db.models import RepositoryModel
         repo = await session.get(RepositoryModel, request.repository_id)
@@ -270,6 +300,7 @@ async def analyze_risk(request: RiskAnalysisRequest, session: AsyncSession = Dep
         import subprocess
         from app.models.patch_intelligence.feature_extractor import PatchFeatureExtractor
         features = PatchFeatureExtractor().extract_from_diff(request.diff_text)
+        risk_source_paths = features.file_paths
         # Estimate branch complexity from added Python lines and historical churn
         # from commits touching the same paths. Each git call uses argv, not a shell.
         added_lines = [line[1:] for line in request.diff_text.splitlines() if line.startswith("+") and not line.startswith("+++")]
@@ -352,4 +383,11 @@ async def analyze_risk(request: RiskAnalysisRequest, session: AsyncSession = Dep
         is_heuristic=result_data.get("is_heuristic", True),
         limitations=result_data.get("limitations", []),
         evidence=res.evidence,
+        provenance=await analysis_provenance(
+            session, engine=res.model_name, engine_version=res.model_version,
+            source_scope=("repository_snapshot_and_submitted_diff" if repo else
+                          "submitted_diff" if request.diff_text else "user_supplied_signals"),
+            repository_id=repo.id if repo else None,
+            source_locations=risk_source_paths,
+        ),
     )

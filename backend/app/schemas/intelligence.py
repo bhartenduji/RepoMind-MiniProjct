@@ -1,6 +1,19 @@
 from pydantic import BaseModel, Field
 from typing import Any, Optional
+from datetime import datetime
 from app.schemas.common import LLMExplanation
+
+
+class AnalysisProvenance(BaseModel):
+    engine: str
+    engine_version: str
+    source_scope: str
+    repository_id: Optional[str] = None
+    indexed_commit: Optional[str] = None
+    index_status: Optional[str] = None
+    index_job_id: Optional[str] = None
+    indexed_at: Optional[datetime] = None
+    source_locations: list[str] = Field(default_factory=list)
 
 
 class PatchAnalysisRequest(BaseModel):
@@ -20,6 +33,7 @@ class PatchAnalysisResponse(BaseModel):
     features: dict[str, Any] = {}
     evidence: list[dict[str, Any]] = []
     warnings: list[str] = []
+    provenance: Optional[AnalysisProvenance] = None
 
 
 class BugAnalysisRequest(BaseModel):
@@ -49,6 +63,7 @@ class BugAnalysisResponse(BaseModel):
     recommended_verification: list[str] = []
     llm_explanation: Optional[LLMExplanation] = None
     evidence: list[dict[str, Any]] = []
+    provenance: Optional[AnalysisProvenance] = None
 
 
 class ImpactAnalysisRequest(BaseModel):
@@ -66,6 +81,7 @@ class ImpactAnalysisResponse(BaseModel):
     affected_tests: list[str] = []
     impact_summary: str
     signals_used: list[str] = []
+    provenance: Optional[AnalysisProvenance] = None
 
 
 class ArchitectureAnalysisRequest(BaseModel):
@@ -86,6 +102,7 @@ class ArchitectureAnalysisResponse(BaseModel):
     levels: list[dict[str, Any]] = []
     recommendations: list[dict[str, Any]] = []
     overall_health_score: Optional[float] = None
+    provenance: Optional[AnalysisProvenance] = None
 
 
 class RiskAnalysisRequest(BaseModel):
@@ -110,3 +127,4 @@ class RiskAnalysisResponse(BaseModel):
     limitations: list[str] = []
     llm_explanation: Optional[LLMExplanation] = None
     evidence: list[dict[str, Any]] = []
+    provenance: Optional[AnalysisProvenance] = None

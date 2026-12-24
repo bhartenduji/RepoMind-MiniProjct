@@ -17,6 +17,7 @@ import {
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
 import { api } from '../services/api';
 import { ImpactAnalysisResponse, RiskAnalysisResponse } from '../types';
+import { AnalysisProvenanceCard } from '../components/AnalysisProvenanceCard';
 
 const SAMPLE_IMPACT_DIFF = `--- a/backend/app/knowledge/retriever.py
 +++ b/backend/app/knowledge/retriever.py
@@ -188,6 +189,8 @@ export const ImpactRisk: React.FC<ImpactRiskProps> = ({ selectedRepoId: propRepo
                 </div>
               </div>
 
+              <AnalysisProvenanceCard provenance={risk.provenance} />
+
               {/* Signals Bar Chart */}
               <div>
                 <span className="text-[11px] font-semibold rm-muted uppercase tracking-wider">
@@ -242,6 +245,7 @@ export const ImpactRisk: React.FC<ImpactRiskProps> = ({ selectedRepoId: propRepo
           <p className="text-xs text-slate-700 dark:text-workspace-secondary bg-slate-50 dark:bg-workspace-raised p-3.5 rounded-2xl border border-slate-200 dark:border-workspace-line leading-relaxed">
             {impact.impact_summary}
           </p>
+          <AnalysisProvenanceCard provenance={impact.provenance} />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             {/* Directly Changed Files */}

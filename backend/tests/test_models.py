@@ -68,7 +68,7 @@ def test_diff_tokenizer():
 
 def test_patch_analyzer_heuristic():
     analyzer = PatchAnalyzer()
-    
+
     # Bug fix diff
     res_bug = analyzer.analyze(SAMPLE_BUG_DIFF)
     assert res_bug.status == "success"
@@ -276,28 +276,38 @@ async def test_intelligence_endpoints(client):
     assert data["prediction"] == "bug_fix"
     assert isinstance(data["is_heuristic"], bool)
     assert data["method"] in ["hybrid_neural_classifier", "rule_based_heuristic", "tfidf_logistic_classifier"]
+    assert data["provenance"]["engine"] == data["model_name"]
+    assert data["provenance"]["engine_version"] == data["model_version"]
+    assert data["provenance"]["source_scope"] == "submitted_diff"
 
     # 2. Bug analysis endpoint
     resp = await client.post("/api/v1/intelligence/bug-analysis", json={
         "code_snippet": "def fn():\n    try:\n        x = 1\n    except:\n        pass\n"
     })
     assert resp.status_code == 200
-    assert len(resp.json()["candidates"]) >= 1
+    bug_data = resp.json()
+    assert len(bug_data["candidates"]) >= 1
+    assert bug_data["provenance"]["source_scope"] == "user_supplied_snippet"
+    assert bug_data["provenance"]["source_locations"] == []
 
     # 3. Impact analysis endpoint
     resp = await client.post("/api/v1/intelligence/impact", json={"diff_text": SAMPLE_BUG_DIFF})
     assert resp.status_code == 200
     assert "impact_summary" in resp.json()
+    assert resp.json()["provenance"]["engine_version"] == resp.json()["model_version"]
+    assert resp.json()["provenance"]["source_scope"] == "submitted_diff"
 
     # 4. Architecture analysis endpoint
     resp = await client.post("/api/v1/intelligence/architecture", json={"repository_id": "test-repo"})
     assert resp.status_code == 200
     assert "modules" in resp.json()
+    assert resp.json()["provenance"]["source_scope"] == "repository_unavailable"
 
     # 5. Risk analysis endpoint
     resp = await client.post("/api/v1/intelligence/risk", json={"diff_text": SAMPLE_BUG_DIFF})
     assert resp.status_code == 200
     assert "score" in resp.json()
+    assert resp.json()["provenance"]["source_scope"] == "submitted_diff"
 
 
 @pytest.mark.asyncio

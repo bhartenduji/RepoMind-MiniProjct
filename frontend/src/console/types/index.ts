@@ -218,6 +218,7 @@ export interface AnalysisResponse {
 }
 
 export interface PatchAnalysisResponse {
+  provenance?: AnalysisProvenance | null;
   probabilities?: [number, number] | null;
   model_name: string;
   model_version: string;
@@ -251,6 +252,7 @@ export interface BugCandidate {
 }
 
 export interface BugAnalysisResponse {
+  provenance?: AnalysisProvenance | null;
   llm_explanation?: LLMExplanation | null;
   model_name: string;
   model_version: string;
@@ -262,6 +264,7 @@ export interface BugAnalysisResponse {
 }
 
 export interface ImpactAnalysisResponse {
+  provenance?: AnalysisProvenance | null;
   model_name: string;
   model_version: string;
   status: string;
@@ -274,6 +277,7 @@ export interface ImpactAnalysisResponse {
 }
 
 export interface ArchitectureAnalysisResponse {
+  provenance?: AnalysisProvenance | null;
   model_name: string;
   model_version: string;
   status: string;
@@ -303,6 +307,7 @@ export interface ArchitectureAnalysisResponse {
 }
 
 export interface RiskAnalysisResponse {
+  provenance?: AnalysisProvenance | null;
   llm_explanation?: LLMExplanation | null;
   model_name: string;
   model_version: string;
@@ -323,6 +328,18 @@ export interface RiskAnalysisResponse {
   is_heuristic: boolean;
   limitations: string[];
   evidence: Array<Record<string, any>>;
+}
+
+export interface AnalysisProvenance {
+  engine: string;
+  engine_version: string;
+  source_scope: string;
+  repository_id?: string | null;
+  indexed_commit?: string | null;
+  index_status?: string | null;
+  index_job_id?: string | null;
+  indexed_at?: string | null;
+  source_locations: string[];
 }
 
 export interface WorkflowCreateRequest {

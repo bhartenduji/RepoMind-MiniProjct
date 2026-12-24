@@ -37,6 +37,7 @@ import {
 import { SpatialDiagram } from '../components/SpatialDiagram';
 import { MermaidViewer } from '../components/MermaidViewer';
 import { FullRepositoryGraphViewer } from '../components/FullRepositoryGraphViewer';
+import { AnalysisProvenanceCard } from '../components/AnalysisProvenanceCard';
 
 interface ArchExplorerProps {
   selectedRepoId: string;
@@ -393,6 +394,7 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
               <strong className="rm-accent font-bold">{intelData.overall_health_score == null ? 'Unavailable' : intelData.overall_health_score + '/100'}</strong>
             </div>
           )}
+          {intelData && <AnalysisProvenanceCard provenance={intelData.provenance} />}
           <button
             onClick={syncArchitecture}
             disabled={loading || reindexingGraph || reindexJobId !== null}

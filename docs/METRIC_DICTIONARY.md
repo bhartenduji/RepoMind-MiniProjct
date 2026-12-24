@@ -17,6 +17,12 @@ These denominators explain scope; the API returns counts, not percentages. Parse
 
 Other intelligence metric families still need versioned definitions and snapshot identity before this dictionary covers the full product.
 
+## Analysis response provenance
+
+Version: `analysis_provenance_v1`. Patch, bug, impact, architecture, and engineering-risk responses can include a provenance envelope. It reports the engine name and version, the declared input scope, source locations when the analysis returns them, and the latest completed repository index identity when the request is tied to a repository.
+
+`repository_snapshot` means the response is associated with the repository's latest completed index job and indexed commit recorded at request time. It is not a claim that every finding was derived from every file in that snapshot. `submitted_diff`, `submitted_snippet`, `submitted_signals`, and `repository_unavailable` distinguish caller-provided material or missing repository state from an indexed snapshot. Missing fields mean the related metadata was not available; they do not imply complete evidence. Source locations are deduplicated and capped at 100 entries. Engine version labels identify the selected implementation; they are not evaluation scores.
+
 ## Architecture graph metrics
 
 Version: `repository_architecture_v1`. The architecture response and JSON export include this version, the indexed commit and status, the latest completed indexing job ID and completion time when available, and the graph query depth limit (currently 5).
