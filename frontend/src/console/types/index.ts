@@ -125,6 +125,11 @@ export interface RepositorySummary {
   parse_errors: number;
   last_indexed_commit?: string;
   dependency_hotspots: string[];
+  index_status: string;
+  index_job_id?: string | null;
+  indexed_at?: string | null;
+  metric_version: string;
+  metric_definitions: Record<string, { unit: string; definition: string; denominator: string | null }>;
 }
 
 export interface ArchitectureNode {

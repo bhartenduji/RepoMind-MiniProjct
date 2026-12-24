@@ -665,6 +665,20 @@ export const RepositoryExplorer: React.FC<RepoExplorerProps> = ({ selectedRepoId
             </div>
           )}
 
+          {summary && (
+            <details className="glass-surface rounded-xl border border-slate-200/80 dark:border-workspace-line px-4 py-3 text-sm rm-muted">
+              <summary className="cursor-pointer font-semibold rm-ink">What these counts include</summary>
+              <p className="mt-3">Indexed revision: <code>{summary.last_indexed_commit || 'unavailable'}</code> · Status: {summary.index_status.replace(/_/g, ' ')} · Completed: {summary.indexed_at ? new Date(summary.indexed_at).toLocaleString() : 'unavailable'}</p>
+              <p className="mt-1">Count definitions: <code>{summary.metric_version}</code>{summary.index_job_id ? <> · Index job: <code>{summary.index_job_id}</code></> : null}</p>
+              <dl className="mt-3 grid gap-2 md:grid-cols-2">
+                {(['file_count', 'symbol_count', 'test_file_count', 'parse_errors', 'module_count', 'language_distribution'] as const).map(key => {
+                  const metric = summary.metric_definitions[key];
+                  return metric ? <div key={key}><dt className="font-semibold rm-ink">{key.replace(/_/g, ' ')} <span className="font-normal rm-muted">({metric.unit})</span></dt><dd>{metric.definition}{metric.denominator ? ` Denominator: ${metric.denominator.replace(/_/g, ' ')}.` : ''}</dd></div> : null;
+                })}
+              </dl>
+            </details>
+          )}
+
           {/* Tabs */}
           <div className="border-b border-indigo-500/15 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-mono">
             <button

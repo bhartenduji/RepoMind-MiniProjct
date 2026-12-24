@@ -1,10 +1,55 @@
 import pytest
 import tempfile
 import os
+from datetime import datetime, timezone
 from sqlalchemy import text
 
 from app.db.engine import get_session_factory
-from app.db.models import JobModel
+from app.db.models import FileModel, JobModel, RepositoryModel, SymbolModel
+from app.schemas.repository import RepositoryStatus
+
+
+@pytest.mark.asyncio
+async def test_summary_defines_counts_and_identifies_index_snapshot(client):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        created = await client.post("/api/v1/repositories", json={
+            "name": "metric-repo", "source": "local", "path": tmpdir,
+        })
+        assert created.status_code == 201
+        repo_id = created.json()["id"]
+        completed_at = datetime.now(timezone.utc)
+        async with get_session_factory()() as session:
+            repo = await session.get(RepositoryModel, repo_id)
+            repo.status = RepositoryStatus.INDEXED.value
+            repo.last_indexed_commit = "a" * 40
+            source = FileModel(repository_id=repo_id, path="src/app.py", language="python", file_type="source")
+            test = FileModel(repository_id=repo_id, path="tests/test_app.py", language="python", file_type="test", parse_error="parse failed")
+            session.add_all([source, test])
+            await session.flush()
+            session.add(SymbolModel(repository_id=repo_id, file_id=source.id,
+                                    name="main", qualified_name="main", symbol_type="function",
+                                    language="python", start_line=1, end_line=2,
+                                    stable_id=f"{repo_id}:src/app.py:python:function:main"))
+            job = JobModel(repository_id=repo_id, job_type="indexing", status="completed",
+                           completed_at=completed_at)
+            session.add(job)
+            await session.commit()
+            job_id = job.id
+
+        response = await client.get(f"/api/v1/repositories/{repo_id}/summary")
+        assert response.status_code == 200
+        summary = response.json()
+        assert (summary["file_count"], summary["symbol_count"],
+                summary["test_file_count"], summary["parse_errors"],
+                summary["module_count"]) == (2, 1, 1, 1, 2)
+        assert summary["language_distribution"] == {"python": 2}
+        assert summary["last_indexed_commit"] == "a" * 40
+        assert summary["index_status"] == "indexed"
+        assert summary["index_job_id"] == job_id
+        assert summary["indexed_at"] is not None
+        assert summary["metric_version"] == "repository_summary_v1"
+        assert summary["metric_definitions"]["parse_errors"]["denominator"] == "file_count"
+        assert "failed before a record" in summary["metric_definitions"]["parse_errors"]["definition"]
 
 
 @pytest.mark.asyncio

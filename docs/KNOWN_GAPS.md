@@ -21,6 +21,7 @@
 
 - A pre-indexed demo repository and model/engine readiness view are implemented on GitHub main. New users still need GitHub App installation for private repository onboarding without personal access tokens.
 - Reports carry index commit and generation provenance. Code review findings now carry source location, rule version, indexed commit when available, and checkout base commit. Other finding and metric families still need this evidence.
+- Repository inventory counts now include a versioned metric dictionary and index snapshot identity in the summary API and Explorer. Architecture, report, and intelligence metrics still need the same consistent definitions and scope.
 - Large architecture graphs now have a stable JSON export, search jump, relationship filter, strongest-link view, and evidence-based cycle rings on GitHub main. They still need live release checks and scale tests across repositories of different sizes.
 - A public health load smoke is recorded in [LOAD_TEST_RESULTS.md](LOAD_TEST_RESULTS.md): all requests succeeded, but 20-way concurrency produced a median ~4.9 s latency. Backend/proxy timing and capacity tuning are still required.
 - PR diff import is implemented, but findings are not yet linked to verification evidence or measured for false positives on a reviewed PR set.

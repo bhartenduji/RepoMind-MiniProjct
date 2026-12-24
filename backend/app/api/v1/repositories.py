@@ -418,6 +418,16 @@ async def get_repository_summary(
         select(func.count(SymbolModel.id)).where(SymbolModel.repository_id == repository_id)
     )
     symbol_count = sym_count_res.scalar_one() or 0
+
+    last_completed_index = (await session.scalars(select(JobModel).where(
+        JobModel.repository_id == repository_id,
+        JobModel.job_type == "indexing",
+        JobModel.status == StatusEnum.COMPLETED.value,
+    ).order_by(JobModel.completed_at.desc()).limit(1))).first()
+
+    from app.core.metric_dictionary import (
+        REPOSITORY_SUMMARY_METRIC_VERSION, REPOSITORY_SUMMARY_METRICS,
+    )
     
     return RepositorySummary(
         id=repo.id,
@@ -430,6 +440,11 @@ async def get_repository_summary(
         parse_errors=parse_errors,
         last_indexed_commit=repo.last_indexed_commit,
         dependency_hotspots=[],
+        index_status=repo.status,
+        index_job_id=last_completed_index.id if last_completed_index else None,
+        indexed_at=last_completed_index.completed_at if last_completed_index else None,
+        metric_version=REPOSITORY_SUMMARY_METRIC_VERSION,
+        metric_definitions=REPOSITORY_SUMMARY_METRICS,
     )
 
 

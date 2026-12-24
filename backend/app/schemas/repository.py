@@ -127,6 +127,11 @@ class RepositorySummary(BaseModel):
     parse_errors: int = 0
     last_indexed_commit: Optional[str] = None
     dependency_hotspots: list[str] = []
+    index_status: RepositoryStatus = RepositoryStatus.REGISTERED
+    index_job_id: Optional[str] = None
+    indexed_at: Optional[datetime] = None
+    metric_version: str = "repository_summary_v1"
+    metric_definitions: dict[str, dict[str, Optional[str]]] = Field(default_factory=dict)
 
 
 class ArchitectureNode(BaseModel):

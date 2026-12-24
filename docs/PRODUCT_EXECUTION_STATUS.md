@@ -32,6 +32,7 @@
 - Repository graph traversal and hybrid retrieval now reject nodes whose repository identity differs from the requested repository, including direct node lookup and expansion from vector hits. A cross-repository edge fixture verifies that private source does not appear in graph, vector, or hybrid evidence.
 - Code Review can now import the selected GitHub repository's pull request diff by number, using the same permission-checked endpoint as Patch Intelligence.
 - Reviews, generated tests, verification runs, workflows, and proposal creation/decisions now add actor-stamped repository activity events. The events contain result IDs or counts, not source code, diffs, test commands, or credentials. Cancelling an already finished workflow preserves its final state; a queued cancelled workflow does not begin execution.
+- Repository Explorer now explains its inventory counts through versioned definitions and identifies the indexed commit, completed indexing job, index time, and index status. See [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md). Other metric families still need the same contract.
 
 ## Deployment status (2026-12-23)
 
