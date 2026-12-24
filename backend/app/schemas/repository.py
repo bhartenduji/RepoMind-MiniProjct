@@ -158,6 +158,11 @@ class RepositoryArchitectureResponse(BaseModel):
     repository_id: str
     indexed_commit: Optional[str] = None
     index_status: str = "registered"
+    index_job_id: Optional[str] = None
+    indexed_at: Optional[datetime] = None
+    metric_version: str = "repository_architecture_v1"
+    metric_definitions: dict[str, dict[str, Optional[str]]] = Field(default_factory=dict)
+    graph_depth_limit: int = 5
     nodes: list[ArchitectureNode] = []
     edges: list[ArchitectureEdge] = []
     statistics: ArchitectureStatistics = ArchitectureStatistics()

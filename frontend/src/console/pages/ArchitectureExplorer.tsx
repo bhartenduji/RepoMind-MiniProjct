@@ -350,6 +350,25 @@ export const ArchitectureExplorer: React.FC<ArchExplorerProps> = ({ selectedRepo
       </div>
       {exportError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{exportError}</p>}
 
+      {archData && activeTab === 'full_graph' && <div className="rm-panel rounded-xl border border-[var(--line)] px-4 py-3 text-xs rm-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>Graph snapshot: <code className="rm-ink">{archData.indexed_commit || 'revision unavailable'}</code></span>
+          <span>Index: {archData.index_status?.replace(/_/g, ' ') || 'unavailable'}</span>
+          <span>Completed: {archData.indexed_at ? new Date(archData.indexed_at).toLocaleString() : 'time unavailable'}</span>
+          {archData.index_job_id && <span>Job: <code className="rm-ink">{archData.index_job_id}</code></span>}
+          <span>Metric version: {archData.metric_version || 'unversioned'}</span>
+        </div>
+        <details className="mt-2">
+          <summary className="cursor-pointer font-semibold rm-ink">What these graph counts include</summary>
+          <ul className="mt-2 space-y-1 pl-4">
+            {Object.entries(archData.metric_definitions || {}).map(([key, metric]) => <li key={key}>
+              <strong className="rm-ink">{key.replace(/_/g, ' ')}</strong>: {metric.definition} Unit: {metric.unit || 'count'}.
+            </li>)}
+            <li>Graph query depth limit: {archData.graph_depth_limit ?? 5}.</li>
+          </ul>
+        </details>
+      </div>}
+
       {/* Level Navigation Tabs */}
       <div className="glass-surface rounded-2xl p-2 flex flex-wrap items-center gap-1.5 text-xs font-mono">
         <button

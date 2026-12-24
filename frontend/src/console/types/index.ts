@@ -156,6 +156,11 @@ export interface RepositoryArchitectureResponse {
   repository_id: string;
   indexed_commit?: string | null;
   index_status?: string;
+  index_job_id?: string | null;
+  indexed_at?: string | null;
+  metric_version?: string;
+  metric_definitions?: Record<string, { unit?: string | null; definition?: string | null; denominator?: string | null }>;
+  graph_depth_limit?: number;
   nodes: ArchitectureNode[];
   edges: ArchitectureEdge[];
   statistics: ArchitectureStatistics;

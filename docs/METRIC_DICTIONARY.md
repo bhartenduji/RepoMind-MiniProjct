@@ -15,4 +15,17 @@ These metrics cover database records for one repository. They describe the last 
 
 These denominators explain scope; the API returns counts, not percentages. Parse-error count does not include a file that failed before a file record was created. Language counts can sum to less than file count when a file has no detected language. Graph components, dependency connections, repository files, and AST symbols are different entities and are not expected to have equal totals.
 
-The remaining architecture, report, and intelligence metrics still need versioned definitions and snapshot identity before this dictionary covers the full product.
+Report and intelligence metrics still need versioned definitions and snapshot identity before this dictionary covers the full product.
+
+## Architecture graph metrics
+
+Version: `repository_architecture_v1`. The architecture response and JSON export include this version, the indexed commit and status, the latest completed indexing job ID and completion time when available, and the graph query depth limit (currently 5).
+
+| Metric | Definition | Unit |
+| --- | --- | --- |
+| `total_nodes` | Nodes returned by the repository graph query for this indexed repository snapshot | Graph nodes |
+| `total_edges` | Relationships returned by that query; parallel relationships count separately | Graph relationships |
+| `node_counts_by_type` | `total_nodes` grouped by node label | Nodes per type |
+| `edge_counts_by_type` | `total_edges` grouped by relationship type | Relationships per type |
+
+These are counts in the graph query result, not a claim that every discovered file or relationship is present. The depth limit bounds the returned subgraph. An unavailable index job ID or completion time means there is no recorded completed indexing job for that repository in the current database.

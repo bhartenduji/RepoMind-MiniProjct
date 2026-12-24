@@ -504,10 +504,23 @@ async def get_repository_architecture(
         edge_counts_by_type=edge_counts,
     )
 
+    completed_index = (await session.scalars(select(JobModel).where(
+        JobModel.repository_id == repository_id,
+        JobModel.job_type == "indexing",
+        JobModel.status == StatusEnum.COMPLETED.value,
+    ).order_by(JobModel.completed_at.desc()).limit(1))).first()
+
+    from app.core.metric_dictionary import ARCHITECTURE_METRIC_VERSION, ARCHITECTURE_METRICS
+
     return RepositoryArchitectureResponse(
         repository_id=repository_id,
         indexed_commit=repo.last_indexed_commit,
         index_status=repo.status,
+        index_job_id=completed_index.id if completed_index else None,
+        indexed_at=completed_index.completed_at if completed_index else None,
+        metric_version=ARCHITECTURE_METRIC_VERSION,
+        metric_definitions=ARCHITECTURE_METRICS,
+        graph_depth_limit=5,
         nodes=nodes,
         edges=edges,
         statistics=stats,
