@@ -68,6 +68,73 @@ async def test_review_reads_clean_checkout_file_without_a_diff(client, checkout)
     escaped = await client.post("/api/v1/reviews", json={"repository_id": repo_id, "file_path": "../outside.py"})
     assert escaped.status_code == 400
 
+
+@pytest.mark.asyncio
+async def test_pull_request_review_keeps_source_link_in_finding_provenance(client, checkout, monkeypatch):
+    root, _ = checkout
+    created = await client.post("/api/v1/repositories", json={
+        "name": "PR provenance fixture", "source": "local", "path": str(root),
+        "url": "https://github.com/example/project.git",
+    })
+    assert created.status_code == 201
+    repo_id = created.json()["id"]
+    diff = """diff --git a/auth.py b/auth.py
+--- a/auth.py
++++ b/auth.py
+@@ -1,0 +1,1 @@
++jwt.decode(token, options={\"verify_signature\": False})
+"""
+    async def current_pr_diff(url, number, token):
+        assert url == "https://github.com/example/project.git"
+        assert number == 27
+        assert token is None
+        return diff
+
+    monkeypatch.setattr("app.api.v1.reviews.fetch_pull_request_diff", current_pr_diff)
+    response = await client.post("/api/v1/reviews", json={
+        "repository_id": repo_id, "diff_text": diff, "pull_request_number": 27,
+    })
+    assert response.status_code == 200
+    review = response.json()
+    assert review["provenance"]["pull_request_number"] == 27
+    assert review["provenance"]["pull_request_url"] == "https://github.com/example/project/pull/27"
+    assert review["findings"]
+    assert review["findings"][0]["provenance"]["pull_request_url"] == review["provenance"]["pull_request_url"]
+
+
+@pytest.mark.asyncio
+async def test_pull_request_review_rejects_diff_that_no_longer_matches_github(client, checkout, monkeypatch):
+    root, _ = checkout
+    created = await client.post("/api/v1/repositories", json={
+        "name": "changed PR fixture", "source": "local", "path": str(root),
+        "url": "https://github.com/example/project",
+    })
+    assert created.status_code == 201
+
+    async def current_pr_diff(url, number, token):
+        return "diff --git a/a.py b/a.py\n+current\n"
+
+    monkeypatch.setattr("app.api.v1.reviews.fetch_pull_request_diff", current_pr_diff)
+    response = await client.post("/api/v1/reviews", json={
+        "repository_id": created.json()["id"], "diff_text": "diff --git a/a.py b/a.py\n+stale\n",
+        "pull_request_number": 4,
+    })
+    assert response.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_pull_request_review_rejects_non_github_repository(client, checkout):
+    root, _ = checkout
+    created = await client.post("/api/v1/repositories", json={
+        "name": "local review fixture", "source": "local", "path": str(root),
+    })
+    assert created.status_code == 201
+    response = await client.post("/api/v1/reviews", json={
+        "repository_id": created.json()["id"], "diff_text": "diff --git a/a b/a\n",
+        "pull_request_number": 3,
+    })
+    assert response.status_code == 422
+
 def test_path_escape_is_rejected(checkout):
     with pytest.raises(ValueError, match="inside"):
         read_workspace(checkout[0], "../outside.py")

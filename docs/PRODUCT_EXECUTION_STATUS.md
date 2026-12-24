@@ -33,6 +33,7 @@
 - Code Review can now import the selected GitHub repository's pull request diff by number, using the same permission-checked endpoint as Patch Intelligence.
 - Reviews, generated tests, verification runs, workflows, and proposal creation/decisions now add actor-stamped repository activity events. The events contain result IDs or counts, not source code, diffs, test commands, or credentials. Cancelling an already finished workflow preserves its final state; a queued cancelled workflow does not begin execution.
 - Repository Explorer now explains its inventory counts through versioned definitions and identifies the indexed commit, completed indexing job, index time, and index status. See [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md). Other metric families still need the same contract.
+- Code Review now re-fetches the pull request diff from GitHub before reviewing it, rejects a stale or altered imported diff, and carries the PR number and canonical URL into the review and each finding's provenance. Regression coverage verifies the traceable response and stale-diff rejection.
 
 ## Deployment status (2026-12-23)
 

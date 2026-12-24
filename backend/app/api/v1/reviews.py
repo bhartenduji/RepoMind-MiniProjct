@@ -1,6 +1,6 @@
 from asyncio import to_thread
 from fastapi import APIRouter, HTTPException, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Any
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,8 @@ from app.agents.test_generator import TestGeneratorAgent
 from app.agents.base import AgentContext
 from app.core.config import get_settings
 from app.core.repository_audit import record_repository_event
+from app.api.v1.repository_preflight import _github_parts, RepositoryPreflightError
+from app.api.v1.pull_request_diff import fetch_pull_request_diff, PullRequestDiffError
 
 router = APIRouter(tags=["reviews"])
 REVIEW_ENGINE_VERSION = "code_reviewer_rules_v1"
@@ -39,6 +41,7 @@ class ReviewRequest(BaseModel):
     diff_text: str = ""
     file_path: Optional[str] = None
     repository_id: Optional[str] = None
+    pull_request_number: Optional[int] = Field(default=None, gt=0)
 
 
 class GenerateTestRequest(BaseModel):
@@ -61,13 +64,27 @@ async def submit_review(req: ReviewRequest, request: Request,
                         session: AsyncSession = Depends(get_session)):
     repo_path = None
     indexed_commit = None
+    pull_request_url = None
+    repository = None
     if req.repository_id:
-        repo = await session.get(RepositoryModel, req.repository_id)
-        if not repo: raise HTTPException(404, "Repository not found")
-        repo_path = repo.path
-        indexed_commit = repo.last_indexed_commit
+        repository = await session.get(RepositoryModel, req.repository_id)
+        if not repository: raise HTTPException(404, "Repository not found")
+        repo_path = repository.path
+        indexed_commit = repository.last_indexed_commit
+        if req.pull_request_number is not None:
+            if not repository.url:
+                raise HTTPException(422, "Pull request provenance requires a GitHub repository URL.")
+            try:
+                owner, name = _github_parts(repository.url)
+            except RepositoryPreflightError as exc:
+                raise HTTPException(422, "Pull request provenance requires a GitHub repository URL.") from exc
+            pull_request_url = f"https://github.com/{owner}/{name}/pull/{req.pull_request_number}"
+    elif req.pull_request_number is not None:
+        raise HTTPException(422, "Pull request provenance requires a selected repository.")
     source = None
     if req.file_path:
+        if req.pull_request_number is not None:
+            raise HTTPException(422, "Choose either a source file or a pull request diff to review.")
         if req.diff_text.strip():
             raise HTTPException(422, "Choose either a source file or a Git diff to review.")
         if not repo_path:
@@ -75,6 +92,17 @@ async def submit_review(req: ReviewRequest, request: Request,
         source = await load_checkout_source(Path(repo_path).resolve(), req.file_path)
         if not source.strip():
             raise HTTPException(422, "The selected source file is empty.")
+    if req.pull_request_number is not None:
+        if not req.diff_text.strip() or not repository or not repository.url:
+            raise HTTPException(422, "Import the pull request diff before reviewing it.")
+        try:
+            current_diff = await fetch_pull_request_diff(
+                repository.url, req.pull_request_number, repository.access_token,
+            )
+        except PullRequestDiffError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from exc
+        if req.diff_text != current_diff:
+            raise HTTPException(409, "The pull request changed after import. Import its diff again before reviewing.")
     agent = CodeReviewerAgent()
     context = AgentContext(
         diff_text=req.diff_text,
@@ -94,6 +122,8 @@ async def submit_review(req: ReviewRequest, request: Request,
             "checkout_base_commit": reviewed_commit,
             "file_path": finding.get("file"),
             "line_number": finding.get("line_number"),
+            "pull_request_number": req.pull_request_number,
+            "pull_request_url": pull_request_url,
         }}
         for finding in result.findings
     ]
@@ -109,7 +139,9 @@ async def submit_review(req: ReviewRequest, request: Request,
         "status": result.status,
         "findings": findings,
         "provenance": {"engine": agent.name, "engine_version": REVIEW_ENGINE_VERSION,
-                       "indexed_commit": indexed_commit, "checkout_base_commit": reviewed_commit},
+                       "indexed_commit": indexed_commit, "checkout_base_commit": reviewed_commit,
+                       "pull_request_number": req.pull_request_number,
+                       "pull_request_url": pull_request_url},
         "warnings": result.warnings,
         "approval_recommendation": result.data.get("approval_recommendation", "APPROVE"),
         "patch_prediction": result.data.get("patch_prediction"),

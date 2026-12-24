@@ -71,7 +71,7 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
     setError(null);
     try {
       const res = await api.reviews.submitReview(mode === 'diff' ? diffText : '', selectedRepoId,
-        mode === 'source' ? sourceFile : undefined);
+        mode === 'source' ? sourceFile : undefined, mode === 'diff' ? importedPullRequest ?? undefined : undefined);
       setReview(res);
     } catch (err: any) {
       setError(err.message || 'Code review process failed');
@@ -237,6 +237,10 @@ export const CodeReview: React.FC<{ selectedRepoId?: string }> = ({ selectedRepo
             <div className="space-y-4 text-xs overflow-y-auto max-h-[580px]">
               {/* Verdict Summary Bar */}
               {review.warnings?.map(warning => <p key={warning} className="rm-muted">{warning}</p>)}
+              {review.provenance?.pull_request_url && <a href={review.provenance.pull_request_url} target="_blank" rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-workspace-line px-3 py-2 font-semibold text-slate-700 dark:text-workspace-ink hover:border-slate-400">
+                Source: GitHub PR #{review.provenance.pull_request_number}
+              </a>}
               <div className={review.review_mode === 'source' ? 'grid gap-2.5' : 'grid grid-cols-3 gap-2.5'}>
                 <div className="p-3 bg-slate-50 dark:bg-workspace-raised rounded-2xl border border-slate-100 dark:border-workspace-line">
                   <span className="text-[10px] rm-muted uppercase font-semibold">Total Issues</span>

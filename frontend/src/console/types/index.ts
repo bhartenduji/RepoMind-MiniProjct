@@ -379,6 +379,12 @@ export interface ReviewFinding {
   title: string;
   description: string;
   suggestion: string;
+  provenance?: {
+    pull_request_number?: number | null;
+    pull_request_url?: string | null;
+    indexed_commit?: string | null;
+    checkout_base_commit?: string | null;
+  };
 }
 
 export interface ReviewResponse {
@@ -394,6 +400,12 @@ export interface ReviewResponse {
   risk_score?: number;
   risk_category?: string;
   evidence?: Array<Record<string, any>>;
+  provenance?: {
+    pull_request_number?: number | null;
+    pull_request_url?: string | null;
+    indexed_commit?: string | null;
+    checkout_base_commit?: string | null;
+  };
   created_at: string;
 }
 

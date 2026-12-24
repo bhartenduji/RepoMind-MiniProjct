@@ -226,10 +226,10 @@ export const api = {
 
   // 6. Reviews & Verification
   reviews: {
-    submitReview: async (diffText: string, repositoryId?: string, filePath?: string): Promise<ReviewResponse> => {
+    submitReview: async (diffText: string, repositoryId?: string, filePath?: string, pullRequestNumber?: number): Promise<ReviewResponse> => {
       return fetchJson<ReviewResponse>('/reviews', {
         method: 'POST',
-        body: JSON.stringify({ diff_text: diffText, repository_id: repositoryId, file_path: filePath }),
+        body: JSON.stringify({ diff_text: diffText, repository_id: repositoryId, file_path: filePath, pull_request_number: pullRequestNumber }),
       });
     },
     generateTest: async (targetFile: string, snippet?: string, repositoryId?: string, targetSymbol?: string, behaviorCases?: unknown[]): Promise<TestGenerationResponse> => {
