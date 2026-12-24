@@ -12,6 +12,7 @@ type Share = { team_id: string; team_name: string; permission: 'viewer' | 'edito
 type AuditEvent = { id: string; action: string; actor_id: string; target_id: string; value: string | null; occurred_at: number };
 type RepositoryAuditEvent = { id: string; action: string; actor_id: string; detail: string | null; occurred_at: number };
 type Request = { id: string; email: string; requested_role: Elevated };
+type RoleDecisionEvent = { id: string; actor_id: string; actor_email: string | null; subject_id: string; subject_email: string | null; requested_role: WorkspaceRole; decision: 'assigned' | 'enabled' | 'disabled' | 'approved' | 'declined'; decided_at: number };
 type Account = { id: string; email: string; name: string | null; role: WorkspaceRole; provider: string; is_active: boolean; is_protected: boolean };
 type Access = 'owner' | 'editor' | 'viewer';
 
@@ -25,6 +26,7 @@ export default function WorkspaceAccess() {
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [repositoryAudit, setRepositoryAudit] = useState<RepositoryAuditEvent[]>([]);
   const [requests, setRequests] = useState<Request[]>([]);
+  const [decisions, setDecisions] = useState<RoleDecisionEvent[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [roleEdits, setRoleEdits] = useState<Record<string, WorkspaceRole>>({});
   const [teamId, setTeamId] = useState('');
@@ -54,11 +56,12 @@ export default function WorkspaceAccess() {
     setTeamId(current => t.some(item => item.id === current) ? current : t[0]?.id ?? '');
     setRepoId(current => r.repositories.some(item => item.id === current) ? current : r.repositories[0]?.id ?? '');
     if (account.role === 'admin') {
-      const [pending, users] = await Promise.all([
+      const [pending, users, history] = await Promise.all([
         fetchJson<Request[]>('/auth/access/requests'),
         fetchJson<Account[]>('/auth/access/users'),
+        fetchJson<RoleDecisionEvent[]>('/auth/access/decisions'),
       ]);
-      setRequests(pending); setAccounts(users);
+      setRequests(pending); setAccounts(users); setDecisions(history);
     }
   }, []);
 
@@ -125,6 +128,8 @@ export default function WorkspaceAccess() {
           <h3>Pending requests</h3>{requests.length === 0 && <p>No requests waiting for review.</p>}
           {requests.map(item => <div className="rm-access-row" key={item.id}><span>{item.email}<small>Requests {workspaceRoleLabels[item.requested_role]}</small></span><span className="rm-access-actions">
             {[true, false].map(approve => <button key={String(approve)} disabled={busy || item.id === user.id} onClick={() => void act(() => submitAuth(`access/requests/${item.id}`, { requested_role: item.requested_role, approve }), approve ? 'Role approved.' : 'Request declined.')}>{approve ? 'Approve' : 'Decline'}</button>)}</span></div>)}
+          <h3>Recent role and account decisions</h3>{decisions.length === 0 && <p>No administrator decisions recorded yet.</p>}
+          {decisions.slice(0, 12).map(event => <div className="rm-access-row" key={event.id}><span>{event.decision.replace(/_/g, ' ')} · {workspaceRoleLabels[event.requested_role]}<small>{event.subject_email || `Account ${event.subject_id.slice(0, 8)}`} · by {event.actor_email || `Account ${event.actor_id.slice(0, 8)}`}</small></span><small>{new Date(event.decided_at * 1000).toLocaleString()}</small></div>)}
           <h3>Registered people</h3><div className="rm-access-scroll">{accounts.map(account => <div className="rm-access-row" key={account.id}><span>{account.name || account.email}<small>{account.email} · {account.provider} · {account.is_active ? 'active' : 'disabled'}</small></span>
             {account.id !== user.id && !account.is_protected && <span className="rm-access-actions"><select aria-label={`Role for ${account.email}`} value={roleEdits[account.id] ?? account.role} onChange={event => setRoleEdits(current => ({ ...current, [account.id]: event.target.value as WorkspaceRole }))}><option value="developer">Developer</option><option value="team_lead">Team Lead</option><option value="admin">Admin</option></select>
               <button disabled={busy || !roleEdits[account.id] || roleEdits[account.id] === account.role} onClick={() => void act(() => submitAuth(`access/users/${account.id}/role`, { role: roleEdits[account.id] }), 'Account role updated.')}>Save role</button>

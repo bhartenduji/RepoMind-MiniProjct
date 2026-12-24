@@ -462,6 +462,34 @@ async def list_access_users(request: Request, response: Response, session: Async
             for user in users]
 
 
+@router.get("/access/decisions")
+async def list_access_decisions(request: Request, response: Response,
+                                session: AsyncSession = Depends(get_session)):
+    """Return recent role/account decisions to administrators only."""
+    await _access_user(request, session, admin=True)
+    response.headers["Cache-Control"] = "no-store"
+    decisions = (await session.scalars(select(RoleDecision).order_by(
+        RoleDecision.decided_at.desc(), RoleDecision.id.desc(),
+    ).limit(100))).all()
+    user_ids = {identifier for item in decisions for identifier in (item.actor_id, item.subject_id)}
+    emails = {}
+    if user_ids:
+        rows = (await session.execute(select(AuthUser.id, AuthUser.email).where(
+            AuthUser.id.in_(user_ids),
+        ))).all()
+        emails = {user_id: email for user_id, email in rows}
+    return [{
+        "id": item.id,
+        "actor_id": item.actor_id,
+        "actor_email": emails.get(item.actor_id),
+        "subject_id": item.subject_id,
+        "subject_email": emails.get(item.subject_id),
+        "requested_role": item.requested_role,
+        "decision": item.decision,
+        "decided_at": item.decided_at,
+    } for item in decisions]
+
+
 @router.post("/access/users/{user_id}/role")
 async def set_account_role(user_id: str, payload: AccountRoleInput, request: Request,
                            session: AsyncSession = Depends(get_session)):

@@ -373,12 +373,22 @@ async def test_registration_roles_require_admin_approval(open_auth_settings, cli
     assert (await client.post(decision, headers={"Origin": "https://other.example"}, json=approval)).status_code == 403
     assert (await client.post(decision, headers=ORIGIN, json=approval)).status_code == 200
     assert (await client.post(decision, headers=ORIGIN, json=approval)).status_code == 409
+    history_response = await client.get(f"{PREFIX}/auth/access/decisions")
+    assert history_response.status_code == 200
+    assert history_response.headers["cache-control"] == "no-store"
+    history = history_response.json()
+    assert len(history) == 1
+    assert history[0]["decision"] == "approved"
+    assert history[0]["requested_role"] == "team_lead"
+    assert history[0]["actor_email"] == "owner@example.com"
+    assert history[0]["subject_email"] == "visitor@example.com"
     await client.post(f"{PREFIX}/auth/logout", headers=ORIGIN)
     login = await client.post(f"{PREFIX}/auth/login", headers=ORIGIN, json={
         "email": "visitor@example.com", "password": "visitor-password",
     })
     assert login.json()["user"]["role"] == "team_lead"
     assert (await client.get(requests)).status_code == 403
+    assert (await client.get(f"{PREFIX}/auth/access/decisions")).status_code == 403
 
 
 @pytest.mark.asyncio
