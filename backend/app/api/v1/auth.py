@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Environment, Settings, get_settings
 from app.core.logging import get_logger
-from app.db.auth_models import AuthSession, AuthUser, EmailChallenge, RoleDecision
+from app.db.auth_models import AuthSession, AuthUser, EmailChallenge, RoleDecision, TeamInvitation, TeamMember
 from app.db.engine import get_session
 from app.api.v1.auth_rate_limit import (
     check_code_requests, check_login_attempts, clear_login_attempts,
@@ -245,6 +245,16 @@ async def _upsert_user(
     )
     session.add(user)
     await session.commit()
+    invitations = (await session.scalars(select(TeamInvitation).where(
+        TeamInvitation.email == email, TeamInvitation.accepted_at.is_(None)
+    ))).all()
+    if invitations:
+        now = int(time.time())
+        for invitation in invitations:
+            session.add(TeamMember(id=str(uuid.uuid4()), team_id=invitation.team_id,
+                                   user_id=user.id, role=invitation.role, joined_at=now))
+            invitation.accepted_at = now
+        await session.commit()
     return user
 
 

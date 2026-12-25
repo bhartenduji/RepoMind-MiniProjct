@@ -78,6 +78,19 @@ class TeamMember(Base):
     joined_at: Mapped[int] = mapped_column(Integer)
 
 
+class TeamInvitation(Base):
+    __tablename__ = "auth_team_invitations"
+    __table_args__ = (UniqueConstraint("team_id", "email", name="uq_team_invitation"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    team_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_teams.id"), index=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    role: Mapped[str] = mapped_column(String(20), default="developer")
+    invited_by: Mapped[str] = mapped_column(String(36), ForeignKey("auth_users.id"))
+    created_at: Mapped[int] = mapped_column(Integer)
+    accepted_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class RepositoryShare(Base):
     __tablename__ = "auth_repository_shares"
     __table_args__ = (UniqueConstraint("repository_id", "team_id", name="uq_repository_team"),)

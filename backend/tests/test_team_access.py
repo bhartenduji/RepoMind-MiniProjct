@@ -53,6 +53,14 @@ async def test_team_shares_enforce_owner_editor_viewer_and_revocation(open_auth_
     team = await client.post(f"{BASE}/teams", headers=HEADERS, json={"name": "Platform"})
     assert team.status_code == 201
     team_id = team.json()["id"]
+    invited = await client.put(f"{BASE}/teams/{team_id}/members", headers=HEADERS,
+                               json={"email": "newbie@example.org", "role": "developer"})
+    assert invited.status_code == 200
+    assert invited.json()["pending"] is True
+    await register("newbie")
+    as_user("lead")
+    listed = await client.get(f"{BASE}/teams/{team_id}/members", headers=HEADERS)
+    assert any(member["email"] == "newbie@example.org" and not member["pending"] for member in listed.json())
     for name in ("owner", "viewer"):
         added = await client.put(f"{BASE}/teams/{team_id}/members", headers=HEADERS,
                                  json={"email": f"{name}@example.org", "role": "developer"})

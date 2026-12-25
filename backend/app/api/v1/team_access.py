@@ -10,7 +10,7 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.auth_models import AuthUser, RepositoryShare, Team, TeamMember, TeamAuditEvent
+from app.db.auth_models import AuthUser, RepositoryShare, Team, TeamMember, TeamAuditEvent, TeamInvitation
 from app.db.engine import get_session
 from app.db.models import RepositoryModel
 
@@ -173,7 +173,14 @@ async def list_members(team_id: str, request: Request, session: AsyncSession = D
     rows = (await session.execute(select(TeamMember, AuthUser).join(
         AuthUser, AuthUser.id == TeamMember.user_id
     ).where(TeamMember.team_id == team_id).order_by(AuthUser.email))).all()
-    return [{"id": m.user_id, "email": user.email, "name": user.name, "role": m.role} for m, user in rows]
+    result = [{"id": m.user_id, "email": user.email, "name": user.name, "role": m.role, "pending": False}
+              for m, user in rows]
+    invitations = (await session.scalars(select(TeamInvitation).where(
+        TeamInvitation.team_id == team_id, TeamInvitation.accepted_at.is_(None)
+    ).order_by(TeamInvitation.email))).all()
+    result.extend({"id": f"invite:{invite.id}", "email": invite.email, "name": None,
+                   "role": invite.role, "pending": True} for invite in invitations)
+    return result
 
 
 @router.put("/{team_id}/members")
@@ -183,7 +190,20 @@ async def upsert_member(team_id: str, payload: MemberInput, request: Request,
     await _team_manager(session, actor, team_id)
     user = await session.scalar(select(AuthUser).where(AuthUser.email == payload.email.strip().casefold()))
     if not user:
-        raise HTTPException(404, "This person must register before joining a team.")
+        email = payload.email.strip().casefold()
+        invitation = await session.scalar(select(TeamInvitation).where(
+            TeamInvitation.team_id == team_id, TeamInvitation.email == email,
+            TeamInvitation.accepted_at.is_(None)
+        ))
+        if invitation:
+            invitation.role = payload.role
+        else:
+            session.add(TeamInvitation(id=str(uuid.uuid4()), team_id=team_id, email=email,
+                                       role=payload.role, invited_by=actor, created_at=int(time.time())))
+        _record_team_event(session, team_id, actor, "member_invited", email, payload.role)
+        await session.commit()
+        return {"email": email, "role": payload.role, "pending": True,
+                "message": "Invitation recorded. The person will join automatically after registering."}
     if payload.role == "team_lead" and not (
         user.role in {"team_lead", "admin"}
         or user.id == get_settings().auth_bootstrap_admin_id
