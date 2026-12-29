@@ -19,6 +19,10 @@ type Access = 'owner' | 'editor' | 'viewer';
 export default function WorkspaceAccess() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [organizations, setOrganizations] = useState<{id: string; name: string}[]>([]);
+  const [organizationName, setOrganizationName] = useState('');
+  const [organizationId, setOrganizationId] = useState('');
+  const [invitations, setInvitations] = useState<{id: string; team_name: string; expires_at: number}[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [access, setAccess] = useState<Record<string, Access>>({});
@@ -47,6 +51,8 @@ export default function WorkspaceAccess() {
     const { user: account } = await loadAuth();
     setUser(account);
     if (!account) return;
+    setOrganizations(await fetchJson('/teams/organizations'));
+    setInvitations(await fetchJson('/teams/invitations'));
     const [t, r, a] = await Promise.all([
       fetchJson<Team[]>('/teams'),
       fetchJson<{ repositories: Repo[] }>('/repositories'),
@@ -91,7 +97,8 @@ export default function WorkspaceAccess() {
   async function act(action: () => Promise<unknown>, success: string) {
     setBusy(true); setError(''); setMessage('');
     try {
-      await action(); await refresh();
+      const result = await action() as { pending?: boolean; email_sent?: boolean } | undefined;
+      await refresh();
       if (teamId) setMembers(await fetchJson<Member[]>(`/teams/${teamId}/members`));
       if (teamId && canManageTeam) setAudit(await fetchJson<AuditEvent[]>(`/teams/${teamId}/audit`));
       if (repoId && access[repoId] === 'owner') {
@@ -101,7 +108,9 @@ export default function WorkspaceAccess() {
         ]);
         setShares(nextShares); setRepositoryAudit(nextAudit);
       }
-      setMessage(success);
+      setMessage(result?.pending && !result.email_sent
+        ? 'Invitation saved, but email was not delivered. Check the mail settings and resend it.'
+        : success);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update access.'); }
     finally { setBusy(false); }
   }
@@ -124,6 +133,8 @@ export default function WorkspaceAccess() {
         {role === 'admin' && <div><span>Role requests</span><strong>{requests.length}</strong></div>}
       </section>
       <div className="rm-access-grid">
+        <section className="rm-access-card"><h2>Organizations</h2><p>Create an organization to administer its teams. Your account role in other workspaces stays unchanged.</p><form className="rm-access-form" onSubmit={event => {event.preventDefault(); void act(() => fetchJson('/teams/organizations', {method: 'POST', body: JSON.stringify({name: organizationName})}), 'Organization created. You are its Admin.');}}><input aria-label="Organization name" required minLength={2} maxLength={120} value={organizationName} onChange={event => setOrganizationName(event.target.value)} /><button disabled={busy}>Create organization</button></form><label>Organization<select value={organizationId} onChange={event => setOrganizationId(event.target.value)}><option value="">Choose organization</option>{organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>{organizationId && <form className="rm-access-form" onSubmit={event => {event.preventDefault(); void act(() => fetchJson('/teams', {method: 'POST', body: JSON.stringify({name: teamName, organization_id: organizationId})}), 'Organization team created.');}}><input aria-label="Organization team name" required minLength={2} value={teamName} onChange={event => setTeamName(event.target.value)} /><button disabled={busy}>Create organization team</button></form>}</section>
+        {invitations.length > 0 && <section className="rm-access-card"><h2>Your invitations</h2><p>Accept to join a team and access repositories shared with it.</p>{invitations.map(invite => <div className="rm-access-row" key={invite.id}><span>{invite.team_name}<small>Expires {new Date(invite.expires_at * 1000).toLocaleString()}</small></span><button disabled={busy} onClick={() => void act(() => fetchJson(`/teams/invitations/${invite.id}/accept`, {method: 'POST'}), 'Invitation accepted.')}>Accept invitation</button></div>)}</section>}
         {role === 'admin' && <section className="rm-access-card"><h2>Admin control center</h2><p>Review elevated access and account activity. Private repository contents require an explicit share.</p>
           <h3>Pending requests</h3>{requests.length === 0 && <p>No requests waiting for review.</p>}
           {requests.map(item => <div className="rm-access-row" key={item.id}><span>{item.email}<small>Requests {workspaceRoleLabels[item.requested_role]}</small></span><span className="rm-access-actions">
@@ -139,8 +150,8 @@ export default function WorkspaceAccess() {
         <section className="rm-access-card"><h2>Teams</h2><p>Team Leads manage registered people by email. Membership grants access only to repositories shared with that team.</p>
           {(role === 'admin' || role === 'team_lead') && <form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson('/teams', { method: 'POST', body: JSON.stringify({ name: teamName }) }), 'Team created.').then(() => setTeamName('')); }}><input aria-label="New team name" placeholder="New team name" required minLength={2} value={teamName} onChange={event => setTeamName(event.target.value)} /><button disabled={busy}>Create team</button></form>}
           <label className="rm-access-label">Selected team<select value={teamId} onChange={event => setTeamId(event.target.value)}><option value="">Choose a team</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
-          {teamId && <><h3>Members</h3>{members.map(member => <div className="rm-access-row" key={member.id}><span>{member.name || member.email}<small>{member.email}{member.pending ? ' · invitation pending' : ''}</small></span><span>{workspaceRoleLabels[member.role]} {canManageTeam && !member.pending && member.id !== user.id && <button disabled={busy} onClick={() => void act(() => fetchJson(`/teams/${teamId}/members/${member.id}`, { method: 'DELETE' }), 'Member removed.')}>Remove</button>}</span></div>)}
-            {canManageTeam && <><form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson(`/teams/${teamId}/members`, { method: 'PUT', body: JSON.stringify({ email, role: memberRole }) }), 'Membership updated.').then(() => setEmail('')); }}><input type="email" aria-label="Member email" placeholder="Registered email" required value={email} onChange={event => setEmail(event.target.value)} /><select aria-label="Team role" value={memberRole} onChange={event => setMemberRole(event.target.value as Member['role'])}><option value="developer">Developer</option><option value="team_lead">Team Lead</option></select><button disabled={busy}>Add member</button></form>
+          {teamId && <><h3>Members</h3>{members.map(member => <div className="rm-access-row" key={member.id}><span>{member.name || member.email}<small>{member.email}{member.pending ? ' · invitation pending (valid for seven days)' : ''}</small></span><span>{workspaceRoleLabels[member.role]} {canManageTeam && member.id !== user.id && <button disabled={busy} onClick={() => void act(() => fetchJson(`/teams/${teamId}/members/${encodeURIComponent(member.id)}`, { method: 'DELETE' }), member.pending ? 'Invitation revoked.' : 'Member removed.')}>{member.pending ? 'Revoke invitation' : 'Remove'}</button>}{canManageTeam && member.pending && <button disabled={busy} onClick={() => void act(async () => { const result = await fetchJson<{email_sent?: boolean}>(`/teams/${teamId}/members`, {method: 'PUT', body: JSON.stringify({email: member.email, role: 'developer'})}); if (!result.email_sent) throw new Error('Invitation saved, but email delivery failed. Check email service settings before retrying.'); }, 'Invitation email resent.')}>Resend invitation</button>}</span></div>)}
+            {canManageTeam && <><form className="rm-access-form" onSubmit={event => { event.preventDefault(); void act(() => fetchJson(`/teams/${teamId}/members`, { method: 'PUT', body: JSON.stringify({ email, role: memberRole }) }), 'Member added or invitation sent. Pending users must accept their invitation.').then(() => setEmail('')); }}><input type="email" aria-label="Member email" placeholder="Registered email" required value={email} onChange={event => setEmail(event.target.value)} /><select aria-label="Team role" value={memberRole} onChange={event => setMemberRole(event.target.value as Member['role'])}><option value="developer">Developer</option><option value="team_lead">Team Lead</option></select><button disabled={busy}>Add member</button></form>
               <h3>Access activity</h3>{audit.length === 0 && <p>No changes recorded yet.</p>}
               {audit.slice(0, 12).map(event => <div className="rm-access-row" key={event.id}><span>{event.action.replace(/_/g, ' ')}<small>{event.target_id}{event.value ? ` · ${event.value}` : ''}</small></span><small>{new Date(event.occurred_at * 1000).toLocaleString()}</small></div>)}
             </>}</>}

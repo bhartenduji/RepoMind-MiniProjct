@@ -1,0 +1,10 @@
+[Unit]
+Description=RepoMind production health and backup monitor
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/repomind/backend.env
+ExecStart=/usr/bin/python3 /usr/local/libexec/repomind/azure_monitor.py
+

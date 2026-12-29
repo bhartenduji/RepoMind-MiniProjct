@@ -1,0 +1,10 @@
+[Unit]
+Description=Check RepoMind production health every five minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+Unit=repomind-monitor.service
+
+[Install]
+WantedBy=timers.target

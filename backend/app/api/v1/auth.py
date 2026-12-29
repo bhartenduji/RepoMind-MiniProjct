@@ -245,16 +245,6 @@ async def _upsert_user(
     )
     session.add(user)
     await session.commit()
-    invitations = (await session.scalars(select(TeamInvitation).where(
-        TeamInvitation.email == email, TeamInvitation.accepted_at.is_(None)
-    ))).all()
-    if invitations:
-        now = int(time.time())
-        for invitation in invitations:
-            session.add(TeamMember(id=str(uuid.uuid4()), team_id=invitation.team_id,
-                                   user_id=user.id, role=invitation.role, joined_at=now))
-            invitation.accepted_at = now
-        await session.commit()
     return user
 
 
@@ -992,11 +982,19 @@ async def email_login_verify(
 
 
 def _send_code(settings: Settings, address: str, code: str) -> None:
+    _send_mail(settings, address, "Your RepoMind sign-in code",
+               f"Your RepoMind sign-in code is {code}. It expires in 10 minutes.")
+
+
+def _send_mail(settings: Settings, address: str, subject: str, body: str,
+               html_body: str | None = None) -> None:
     message = EmailMessage()
     message["From"] = settings.smtp_from
     message["To"] = address
-    message["Subject"] = "Your RepoMind sign-in code"
-    message.set_content(f"Your RepoMind sign-in code is {code}. It expires in 10 minutes.")
+    message["Subject"] = subject
+    message.set_content(body)
+    if html_body:
+        message.add_alternative(html_body, subtype="html")
     context = ssl.create_default_context()
     mailer = (
         smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=8, context=context)

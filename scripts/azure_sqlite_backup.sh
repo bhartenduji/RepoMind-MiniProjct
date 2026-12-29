@@ -38,6 +38,18 @@ import sys
 with sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True) as check:
     if check.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
         raise SystemExit('Copied SQLite snapshot failed integrity check.')
+    # Restore into an isolated database and compare every application table.
+    with sqlite3.connect(':memory:') as restored:
+        check.backup(restored)
+        if restored.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+            raise SystemExit('Backup restoration verification failed.')
+        for (table,) in check.execute("SELECT name FROM sqlite_master WHERE type='table'"):
+            quoted = '"' + table.replace('"', '""') + '"'
+            expected = check.execute(f'SELECT COUNT(*) FROM {quoted}').fetchone()[0]
+            actual = restored.execute(f'SELECT COUNT(*) FROM {quoted}').fetchone()[0]
+            if actual != expected:
+                raise SystemExit('Restored table count does not match backup.')
+print('Verified isolated SQLite restoration and table counts.')
 PY
 (
     cd "$pending"

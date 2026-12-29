@@ -58,6 +58,20 @@ class AuthRateLimit(Base):
     attempts: Mapped[int] = mapped_column(Integer)
 
 
+class Organization(Base):
+    __tablename__ = "auth_organizations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    admin_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_users.id"), index=True)
+    created_at: Mapped[int] = mapped_column(Integer)
+
+
+class OrganizationTeam(Base):
+    __tablename__ = "auth_organization_teams"
+    team_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_teams.id"), primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(36), ForeignKey("auth_organizations.id"), index=True)
+
+
 class Team(Base):
     __tablename__ = "auth_teams"
 

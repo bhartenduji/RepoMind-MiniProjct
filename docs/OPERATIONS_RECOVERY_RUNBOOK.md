@@ -17,7 +17,17 @@ cd /home/azureuser/repomind
 sudo bash scripts/install_azure_backup_timer.sh
 sudo systemctl status repomind-sqlite-backup.service --no-pager
 sudo systemctl list-timers repomind-sqlite-backup.timer --no-pager
+sudo systemctl list-timers repomind-monitor.timer --no-pager
 ```
+
+The installer also enables a five-minute local health monitor. It checks the
+backend, frontend, database, Neo4j, Docker Sandbox, FAISS, and whether a verified
+SQLite snapshot was made within 36 hours. Failures appear in
+`journalctl -u repomind-monitor.service`. To receive change-only email alerts,
+set `REPOMIND_ALERT_EMAIL` to the operations mailbox in the root-owned
+`/etc/repomind/backend.env`; the existing SMTP settings are used to send them.
+Without an alert destination, failures are logged but no email is sent. Re-run
+`sudo bash scripts/install_azure_backup_timer.sh` after updating the scripts.
 
 The timer uses a root-owned copy of the snapshot script. Docker and the local backup
 directory are root-only on this VM; the Git checkout is not executed by the timer.

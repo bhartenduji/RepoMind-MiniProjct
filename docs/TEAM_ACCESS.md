@@ -18,7 +18,19 @@ Restart the backend after changing this value. Do not choose an ID from a screen
 
 Repository grants are **Viewer** or **Editor**. A Viewer can read indexed details and reports. An Editor can also run indexing, analysis, review, and verification. Only the repository owner can edit repository settings, remove it, or change team shares. Removing a team member or revoking a share takes effect on the next request.
 
-Team Leads add an existing account by its registered email. There is no email invitation flow yet. The team creator stays a Team Lead. A private repository stays private until its owner explicitly shares it.
+Team Leads add an existing account by its registered email. New addresses receive a
+branded invitation email when SMTP is configured. Invitations expire in seven days,
+can be resent after one minute, and can be revoked. A new account must explicitly
+accept the invitation before gaining access. The team creator stays a Team Lead.
+A private repository stays private until its owner explicitly shares it. Invitation
+actions and share changes are recorded in the team audit history. Each manager is
+limited to 20 invitations per day.
+
+A signed-in user can create an organization and becomes Admin **for that
+organization only**. This does not change their account role or grant access to
+other organizations or private repositories. The organization Admin can create
+teams within that organization and manage their membership. Joining a team remains
+an explicit step before a shared repository becomes visible.
 
 ## Deployment checks
 
@@ -27,3 +39,6 @@ Team Leads add an existing account by its registered email. There is no email in
 2. Apply the release and restart the backend so new team and share tables are created and existing accounts gain the default Developer role.
 3. Sign in as the intended owner, copy the account ID from **People & Permissions**, set `AUTH_BOOTSTRAP_ADMIN_ID` in the private backend environment, and restart the backend.
 4. Check that a Developer cannot create a team, an unshared repository returns 404 to another person, a Viewer cannot index or change it, and a revoked share disappears from the repository list.
+5. Check invitation delivery, acceptance, expiry, resend cooldown, and revocation
+   with two separate accounts. If SMTP is unavailable, a pending invitation is
+   recorded but the page reports that the email was not delivered.
