@@ -6,5 +6,6 @@ Requires=docker.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/repomind/backend.env
+EnvironmentFile=-/etc/repomind/backup.env
 ExecStart=/usr/bin/python3 /usr/local/libexec/repomind/azure_monitor.py
 

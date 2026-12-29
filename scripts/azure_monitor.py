@@ -34,6 +34,12 @@ def check(backup_root: Path, now: float | None = None) -> list[str]:
                  if p.is_dir() and (p / 'repomind.db').is_file() and (p / 'SHA256SUMS').is_file()]
     if not snapshots or now - max(p.stat().st_mtime for p in snapshots) > 36 * 3600:
         problems.append('no verified SQLite backup in the last 36 hours')
+    cloud_markers = [(p / 'CLOUD_VERIFIED').stat().st_mtime
+                     for p in snapshots if (p / 'CLOUD_VERIFIED').is_file()]
+    if os.getenv('REPOMIND_BACKUP_ACCOUNT') and (
+        not cloud_markers or now - max(cloud_markers) > 36 * 3600
+    ):
+        problems.append('no cloud-restored SQLite backup in the last 36 hours')
     return problems
 
 

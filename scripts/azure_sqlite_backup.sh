@@ -63,6 +63,10 @@ fi
 mv -- "$pending" "$backup_root/$stamp"
 pending=''
 
+if [[ -n "${REPOMIND_BACKUP_ACCOUNT:-}" ]]; then
+    python3 /usr/local/libexec/repomind/azure_blob_backup.py "$backup_root/$stamp"
+fi
+
 # Retain 14 daily snapshots on this VM. Replicate externally before relying on them.
 find "$backup_root" -mindepth 1 -maxdepth 1 -type d \
     -name '20??????T??????Z' -mtime +13 -exec rm -rf -- {} +

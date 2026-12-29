@@ -6,4 +6,5 @@ Requires=docker.service
 [Service]
 Type=oneshot
 UMask=0077
+EnvironmentFile=-/etc/repomind/backup.env
 ExecStart=/usr/bin/bash /usr/local/libexec/repomind/azure_sqlite_backup.sh

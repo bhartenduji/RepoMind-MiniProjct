@@ -33,6 +33,10 @@ def test_health_and_backup_monitor(tmp_path, monkeypatch):
     (backup / 'repomind.db').write_bytes(b'snapshot')
     (backup / 'SHA256SUMS').write_text('verified')
     assert monitor.check(tmp_path, now=time.time()) == []
+    monkeypatch.setenv('REPOMIND_BACKUP_ACCOUNT', 'repomindbackup')
+    assert 'no cloud-restored SQLite backup' in monitor.check(tmp_path)[0]
+    (backup / 'CLOUD_VERIFIED').write_text('repomindbackup/sqlite-snapshots/20261224T000000Z')
+    assert monitor.check(tmp_path, now=time.time()) == []
 
     def broken(url, timeout):
         raise OSError('offline')

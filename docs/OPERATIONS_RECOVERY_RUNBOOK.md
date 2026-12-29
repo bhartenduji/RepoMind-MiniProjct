@@ -34,10 +34,32 @@ directory are root-only on this VM; the Git checkout is not executed by the time
 Reinstall after changing the snapshot script or service unit. The scheduled run is
 02:00 UTC (07:30 India Standard Time). After every release,
 confirm the timer and most recent backup. The snapshot covers the SQLite database
-only. It is on the same VM and is **not** disaster recovery or an off-site copy.
+only. Without the cloud setting below, it stays on the same VM and is **not**
+disaster recovery or an off-site copy.
 Repository checkouts, artifacts, Neo4j, and the encryption key still need the
 separate maintenance-window backup below. Copy encrypted backups to another
 access-controlled location and perform a restore drill before production use.
+
+## Off-VM SQLite copy
+
+Create a dedicated private Azure Blob storage account with anonymous access and
+account keys disabled. Give the VM's system-assigned managed identity **Storage
+Blob Data Contributor** on that account or, preferably, just its `sqlite-snapshots`
+container. Store only the account and container names in root-owned
+`/etc/repomind/backup.env`:
+
+```dotenv
+REPOMIND_BACKUP_ACCOUNT=<storage-account-name>
+REPOMIND_BACKUP_CONTAINER=sqlite-snapshots
+```
+
+The daily backup service uploads each verified SQLite snapshot using a short-lived
+identity token. It then downloads the blob to a temporary file, checks its SHA-256
+and SQLite integrity, and discards the temporary copy. Failed upload or restore
+verification makes the service fail and appears in the system journal. Blob soft
+delete protects against accidental deletion; define a lifecycle policy before
+accumulated snapshots become costly. The off-VM copy does not include Neo4j,
+repository checkouts, artifacts, or secrets.
 
 ## Backup (maintenance window)
 
